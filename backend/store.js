@@ -29,6 +29,7 @@ function createMemoryStore() {
     kind: 'memory',
     async usersGetByEmail(email) { return usersByEmail.get(email) || null; },
     async usersGetById(id) { return users.get(id) || null; },
+    async usersGetByPasswordResetTokenHash(hash) { return [...users.values()].find(u => u.passwordResetTokenHash === hash) || null; },
     async usersCreate(user) {
       users.set(user.id, user);
       usersByEmail.set(user.email, user);
@@ -81,6 +82,10 @@ function createFirestoreStore(db) {
     async usersGetById(id) {
       const doc = await usersCol.doc(id).get();
       return doc.exists ? doc.data() : null;
+    },
+    async usersGetByPasswordResetTokenHash(hash) {
+      const snap = await usersCol.where('passwordResetTokenHash', '==', hash).limit(1).get();
+      return snap.empty ? null : snap.docs[0].data();
     },
     async usersCreate(user) {
       await usersCol.doc(user.id).set(stripUndefined(user));
@@ -182,6 +187,10 @@ async function createMongoStore(uri, dbName) {
 
     async usersGetById(id) {
       return cleanUser(await usersCol.findOne({ $or: [{ id }, ...(ObjectId.isValid(id) ? [{ _id: new ObjectId(id) }] : [])] }));
+    },
+
+    async usersGetByPasswordResetTokenHash(hash) {
+      return cleanUser(await usersCol.findOne({ passwordResetTokenHash: hash }));
     },
 
     async usersMergeIdentityIntoEmail(email, sourceId) {
@@ -334,7 +343,7 @@ async function createMongoStore(uri, dbName) {
       };
       if (user.passwordHash !== undefined) mutable.passwordHash = user.passwordHash;
       // Persist server-managed authentication state, never via /user/settings.
-      for (const field of ['webSearchSecrets', 'sessions', 'sessionVersion', 'twoFactorEnabled', 'totpSecret', 'totpPendingSecret', 'totpLastCounter', 'twoFactorFailures', 'twoFactorLockedUntil', 'twoFactorBackupHashes']) {
+      for (const field of ['webSearchSecrets', 'sessions', 'sessionVersion', 'twoFactorEnabled', 'totpSecret', 'totpPendingSecret', 'totpLastCounter', 'twoFactorFailures', 'twoFactorLockedUntil', 'twoFactorBackupHashes', 'passwordResetTokenHash', 'passwordResetExpiresAt']) {
         if (user[field] !== undefined) mutable[field] = user[field];
       }
 

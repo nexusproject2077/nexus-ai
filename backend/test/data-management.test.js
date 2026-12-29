@@ -20,10 +20,10 @@ test('export is complete and private; bulk deletion is account-scoped and persis
     return { status: response.status, data: await response.json() };
   }
   try {
-    const register = email => request('/auth/register', null, { username: 'Test', email, password: 'test-password-123' });
+    const register = email => request('/auth/register', null, { username: 'Test', email, password: 'test-password-123', termsAccepted: true });
     const owner = (await register('owner@example.test')).data.token;
     const other = (await register('other@example.test')).data.token;
-    const ownerSecond = (await request('/auth/login', null, { email: 'owner@example.test', password: 'test-password-123' })).data.token;
+    const ownerSecond = (await request('/auth/login', null, { email: 'owner@example.test', password: 'test-password-123', termsAccepted: true })).data.token;
     const conversation = (await request('/conversations', owner, {})).data;
     await request('/conversations/' + conversation._id, owner, { title: 'Export me', messages: [{ role: 'user', content: 'Full message' }], history: [{ role: 'user', content: 'Full history' }] }, 'PUT');
     await request('/conversations', other, {});
