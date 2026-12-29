@@ -7119,3 +7119,37 @@ body.settings-page-open { overflow: hidden !important; }
 #auth-page{position:relative!important;inset:auto!important;display:flex!important;overflow-y:auto;background:radial-gradient(circle at 20% 0,rgba(47,124,255,.35),transparent 34rem),linear-gradient(180deg,#0b1020,#07080d)!important}
 #auth-page.hidden{display:none!important}
 #auth-page .auth-container{opacity:1!important;animation:none!important}
+
+/* =====================================================================
+   SCROLL FIX (2026-12-29) : la landing et l'auth défilent, l'app reste fixe.
+   Le canvas mobile verrouille html/body en overflow hidden pour le chat ;
+   la landing publique et l'écran de connexion possèdent donc leur propre
+   défilement vertical, tactile compris.
+   ===================================================================== */
+.landing-page{
+    flex:1 1 auto;
+    width:100%;
+    height:100dvh;
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+}
+#auth-page{
+    flex:1 1 auto;
+    width:100%;
+    height:100dvh;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+}
+/* En-tête landing propre sur mobile : une seule ligne, boutons compacts. */
+@media(max-width:560px){
+    .landing-nav{flex-wrap:nowrap;gap:10px;align-items:center}
+    .landing-nav-actions{flex-wrap:nowrap;gap:6px;flex:0 0 auto}
+    .landing-nav-actions .landing-link-btn{padding:8px 2px;font-size:.92rem;white-space:nowrap}
+    .landing-nav-actions .landing-primary-btn{padding:9px 12px;font-size:.92rem;white-space:nowrap}
+    .brand-lockup{font-size:.95rem;min-width:0}
+}

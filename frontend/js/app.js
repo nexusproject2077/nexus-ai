@@ -377,7 +377,9 @@ function closeSidebar() {
 // iOS Safari: when the drawer is open, swipe gestures outside the drawer
 // must never scroll the conversation or the document behind it.
 document.addEventListener('touchmove', (event) => {
-    if (isMobile() && !sidebar.classList.contains('hidden') && !sidebar.contains(event.target)) {
+    const chatPage = document.getElementById('chat-page');
+    const chatVisible = chatPage && !chatPage.classList.contains('hidden');
+    if (isMobile() && chatVisible && !sidebar.classList.contains('hidden') && !sidebar.contains(event.target)) {
         event.preventDefault();
     }
 }, { passive: false });
