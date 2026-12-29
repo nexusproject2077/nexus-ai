@@ -39,7 +39,7 @@ test('keys stay encrypted, never appear in settings/export and search requires a
     return { status: r.status, data: await r.json() };
   }
   try {
-    const registration = await request('/auth/register', null, { email: 'search@example.test', username: 'Search', password: 'test-password-123' });
+    const registration = await request('/auth/register', null, { email: 'search@example.test', username: 'Search', password: 'test-password-123', termsAccepted: true });
     const token = registration.data.token;
     assert.equal((await request('/web/search', null, { query: 'query' })).status, 401);
     assert.equal((await request('/web/search', token, { query: 'query' })).status, 409);

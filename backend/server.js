@@ -24,6 +24,16 @@ import { searchWeb } from './web-search.js';
 import { durationExample } from './duration-example.js';
 import { getStore, randomUUID } from './store.js';
 import { getFirebaseAdmin } from './firebase-admin.js';
+import {
+  buildResetUrl,
+  createResetToken,
+  hashResetToken,
+  isValidEmail,
+  isValidNewPassword,
+  normalizeEmail,
+  resetTokenMatches,
+  sendPasswordResetEmail,
+} from './password-reset.js';
 
 const app = express();
 app.use(cors({ origin: (origin, callback) => {
@@ -45,7 +55,7 @@ const DEFAULT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || '';
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || '';
 const GITHUB_REDIRECT_URI = process.env.GITHUB_REDIRECT_URI || '';
-const FRONTEND_ORIGIN = (process.env.FRONTEND_ORIGIN || 'https://nexus-ai.web.app').replace(/\/$/, '');
+const FRONTEND_ORIGIN = (process.env.FRONTEND_ORIGIN || 'https://nexus-ai-608af.web.app').replace(/\/$/, '');
 const GITHUB_COOKIE_SECRET = process.env.GITHUB_COOKIE_SECRET || JWT_SECRET;
 
 // Allow-listed models → which provider serves them (safety + routing).
@@ -417,9 +427,14 @@ app.get('/health', (_req, res) => res.json({ ok: true }));
 //  AUTH
 // ---------------------------------------------------------------
 app.post('/auth/register', ah(async (req, res) => {
-  const { username, email, password, phone } = req.body || {};
-  if (!username || !email || !password) return res.status(400).json({ error: 'Champs manquants.' });
-  if (password.length < 6) return res.status(400).json({ error: 'Mot de passe trop court.' });
+  const { username, password, phone, termsAccepted } = req.body || {};
+  const email = normalizeEmail(req.body?.email);
+  const cleanUsername = String(username || '').trim();
+  if (!cleanUsername || !email || !password) return res.status(400).json({ error: 'Champs manquants.' });
+  if (cleanUsername.length > 80) return res.status(400).json({ error: "Nom d'utilisateur trop long." });
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Adresse email invalide.' });
+  if (!isValidNewPassword(password)) return res.status(400).json({ error: 'Le mot de passe doit contenir entre 10 et 128 caractères.' });
+  if (termsAccepted !== true) return res.status(400).json({ error: "Accepte les conditions d'utilisation pour créer un compte." });
   if (await store.usersGetByEmail(email)) return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
 
   // Phone is optional at register but validated when provided.
@@ -432,7 +447,7 @@ app.post('/auth/register', ah(async (req, res) => {
 
   const user = {
     id: randomUUID(),
-    username,
+    username: cleanUsername,
     email,
     phone: phoneValue,
     passwordHash: await bcrypt.hash(password, 10),
@@ -447,7 +462,8 @@ app.post('/auth/register', ah(async (req, res) => {
 }));
 
 app.post('/auth/login', ah(async (req, res) => {
-  const { email, password } = req.body || {};
+  const { password } = req.body || {};
+  const email = normalizeEmail(req.body?.email);
   if (!email || !password) return res.status(400).json({ error: 'Champs manquants.' });
   let user = await store.usersGetByEmail(email);
 
@@ -467,6 +483,77 @@ app.post('/auth/login', ah(async (req, res) => {
   const challenge = authResponseOrChallenge(user, req);
   if (challenge) return res.json(challenge);
   res.json({ token: await issueSession(user, req), user: publicUser(user) });
+}));
+
+
+// Password reset by email. The request endpoint always returns the same
+// neutral message, whether the account exists or not, so it cannot be used
+// to enumerate registered emails. Only a SHA-256 hash of the one-time token
+// is stored, for 30 minutes. Sending uses Resend when RESEND_API_KEY and
+// PASSWORD_RESET_FROM_EMAIL are configured on the backend host.
+const passwordResetAttempts = new Map();
+function passwordResetRateLimited(key) {
+  const now = Date.now();
+  const recent = (passwordResetAttempts.get(key) || []).filter(t => now - t < 15 * 60 * 1000);
+  recent.push(now);
+  passwordResetAttempts.set(key, recent);
+  if (passwordResetAttempts.size > 5000) {
+    for (const [k, values] of passwordResetAttempts) {
+      if (!values.some(t => now - t < 15 * 60 * 1000)) passwordResetAttempts.delete(k);
+    }
+  }
+  return recent.length > 5;
+}
+
+app.post('/auth/forgot-password', ah(async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Adresse email invalide.' });
+  const neutral = { message: 'Si un compte existe avec cet email, un lien de réinitialisation vient d\'être envoyé.' };
+  const ip = String(req.ip || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
+  if (passwordResetRateLimited(`${ip}:${hashResetToken(email)}`)) return res.json(neutral);
+
+  const user = await store.usersGetByEmail(email);
+  if (!user || !user.passwordHash) return res.json(neutral);
+
+  const { token, tokenHash, expiresAt } = createResetToken();
+  user.passwordResetTokenHash = tokenHash;
+  user.passwordResetExpiresAt = expiresAt;
+  await store.usersSave(user);
+  try {
+    await sendPasswordResetEmail({
+      to: user.email,
+      resetUrl: buildResetUrl(FRONTEND_ORIGIN, token),
+      apiKey: process.env.RESEND_API_KEY || '',
+      from: process.env.PASSWORD_RESET_FROM_EMAIL || '',
+    });
+  } catch (error) {
+    // Keep the public answer neutral. The operator sees the missing provider
+    // configuration in server logs, never in the API response.
+    console.error('Password reset email not sent:', error.code || error.message);
+  }
+  return res.json(neutral);
+}));
+
+app.post('/auth/reset-password', ah(async (req, res) => {
+  const { token, newPassword } = req.body || {};
+  if (!token || typeof token !== 'string') return res.status(400).json({ error: 'Lien de réinitialisation invalide ou expiré.' });
+  if (!isValidNewPassword(newPassword)) {
+    return res.status(400).json({ error: 'Le mot de passe doit contenir entre 10 et 128 caractères.' });
+  }
+  const user = await store.usersGetByPasswordResetTokenHash(hashResetToken(token));
+  if (!user || !resetTokenMatches(token, user.passwordResetTokenHash, user.passwordResetExpiresAt)) {
+    return res.status(400).json({ error: 'Lien de réinitialisation invalide ou expiré.' });
+  }
+  if (user.passwordHash && await bcrypt.compare(newPassword, user.passwordHash)) {
+    return res.status(400).json({ error: 'Choisis un nouveau mot de passe différent.' });
+  }
+  user.passwordHash = await bcrypt.hash(newPassword, 12);
+  user.passwordResetTokenHash = null;
+  user.passwordResetExpiresAt = null;
+  user.sessionVersion = Number(user.sessionVersion || 0) + 1;
+  user.sessions = [];
+  await store.usersSave(user);
+  return res.json({ message: 'Mot de passe réinitialisé. Tu peux te connecter.' });
 }));
 
 // Social sign-in (Firebase Authentication): the frontend performs the

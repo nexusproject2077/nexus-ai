@@ -31,7 +31,12 @@ GROQ_API_KEY=<clé Groq>
 GEMINI_API_KEY=<clé Gemini>
 FIREBASE_SERVICE_ACCOUNT_JSON=<JSON complet du compte de service Firebase>
 LEGACY_API_BASE=https://api.mmi25b11.mmi-troyes.fr
+RESEND_API_KEY=<redacted>
+PASSWORD_RESET_FROM_EMAIL=Nexus AI <no-reply@ton-domaine.example>
+FRONTEND_ORIGIN=https://nexus-ai-608af.web.app
 ```
+
+`RESEND_API_KEY` et `PASSWORD_RESET_FROM_EMAIL` servent uniquement à envoyer le lien de réinitialisation de mot de passe. Le domaine d'envoi doit être vérifié dans Resend. Sans ces deux variables, la demande reste neutre côté utilisateur mais aucun email ne part.
 
 `GEMINI_API_KEY` est optionnelle si Gemini n'est pas utilisé.
 `LEGACY_API_BASE` peut être vide pour désactiver la migration des anciens comptes.

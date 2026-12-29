@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Nexus AI</title>
+    <title>Nexus AI, assistant IA pour discuter, coder et créer</title>
+    <meta name="description" content="Nexus AI est un assistant IA en français pour discuter, coder, générer des fichiers et retrouver tes conversations avec mémoire.">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◈</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,12 +35,88 @@
 <div class="aurora-orb" aria-hidden="true"></div>
 
 
+
+    <!-- ===== PAGE PUBLIQUE ===== -->
+    <main id="landing-page" class="landing-page">
+        <header class="landing-nav">
+            <a class="brand-lockup" href="#" onclick="showLanding(); return false;" aria-label="Nexus AI, accueil">
+                <span class="brand-mark" aria-hidden="true">N</span>
+                <span><strong>NEXUS</strong> <span class="brand-ai">AI</span></span>
+            </a>
+            <nav class="landing-nav-actions" aria-label="Navigation principale">
+                <a href="#fonctionnalites">Fonctionnalités</a>
+                <a href="#exemples">Exemples</a>
+                <button type="button" class="landing-link-btn" onclick="showAuth('login')">Se connecter</button>
+                <button type="button" class="landing-primary-btn" onclick="showAuth('register')">Créer un compte</button>
+            </nav>
+        </header>
+
+        <section class="landing-hero">
+            <p class="landing-eyebrow">Assistant IA en français, par Meric Koken</p>
+            <h1>Discute, code et crée avec Nexus AI.</h1>
+            <p class="landing-lead">Un assistant pour poser des questions, préparer un texte, comprendre du code, générer des fichiers téléchargeables et retrouver tes conversations grâce à la mémoire.</p>
+            <div class="landing-cta-row">
+                <button type="button" class="landing-primary-btn landing-cta" onclick="showAuth('register')">Commencer gratuitement</button>
+                <button type="button" class="landing-secondary-btn landing-cta" onclick="showAuth('login')">J'ai déjà un compte</button>
+            </div>
+            <p class="landing-note">Connexion par email, Google ou GitHub. Aucun numéro de téléphone obligatoire.</p>
+
+            <div class="landing-demo" aria-label="Exemple de conversation Nexus AI">
+                <div class="demo-message demo-user">Aide-moi à créer une page de présentation pour mon commerce.</div>
+                <div class="demo-message demo-assistant"><strong>Nexus AI</strong><span>Bien sûr. Je te prépare une page claire avec tes services, tes horaires et un bouton de contact. En mode Code, je peux aussi générer les fichiers à télécharger.</span></div>
+                <div class="demo-message demo-user">Explique-moi cette erreur JavaScript simplement.</div>
+                <div class="demo-message demo-assistant"><strong>Nexus AI</strong><span>Je lis ton code, je cherche la cause probable et je te propose le correctif le plus simple, étape par étape.</span></div>
+            </div>
+        </section>
+
+        <section id="fonctionnalites" class="landing-section">
+            <h2>Ce que Nexus AI sait faire</h2>
+            <div class="feature-grid">
+                <article><h3>Mode Chat</h3><p>Questions, idées, textes, résumés et aide au quotidien dans des conversations sauvegardées.</p></article>
+                <article><h3>Mode Code</h3><p>Construire, déboguer ou expliquer du code, avec fichiers téléchargeables, ZIP et aperçu des projets statiques.</p></article>
+                <article><h3>Mémoire</h3><p>Retrouve le contexte utile d'une conversation à l'autre, avec des réglages de personnalisation.</p></article>
+                <article><h3>Fichiers joints</h3><p>Envoie un fichier pour demander une explication, une correction ou une nouvelle version.</p></article>
+                <article><h3>GitHub</h3><p>Connecte GitHub pour travailler sur tes dépôts, avec confirmation avant toute écriture.</p></article>
+                <article><h3>Recherche web en option</h3><p>Active la recherche web dans les réglages quand une réponse a besoin d'informations récentes.</p></article>
+            </div>
+        </section>
+
+        <section id="exemples" class="landing-section landing-examples">
+            <h2>Pour qui ?</h2>
+            <p>Pour les étudiants qui veulent comprendre plus vite, les développeurs qui veulent avancer sans repartir de zéro, et les créateurs qui veulent transformer une idée en texte, en page web ou en fichiers prêts à utiliser.</p>
+            <div class="example-chips" aria-label="Exemples de demandes">
+                <span>« Prépare mon oral en 5 phrases simples »</span>
+                <span>« Corrige ce bug et explique la cause »</span>
+                <span>« Crée une landing page pour mon salon »</span>
+                <span>« Résume ce document en points clés »</span>
+            </div>
+        </section>
+
+        <section class="landing-section landing-security">
+            <h2>Compte et sécurité</h2>
+            <p>Mot de passe de 10 caractères minimum, double authentification disponible, sessions révocables et réinitialisation du mot de passe par email. Nexus AI est un projet personnel de Meric Koken, présenté honnêtement, sans promesse inventée.</p>
+            <button type="button" class="landing-primary-btn landing-cta" onclick="showAuth('register')">Créer mon compte</button>
+        </section>
+
+        <footer class="landing-footer">
+            <span>© 2026 Meric Koken, Nexus AI</span>
+            <nav aria-label="Pages légales">
+                <a href="mentions-legales.html">Mentions légales</a>
+                <a href="confidentialite.html">Confidentialité</a>
+                <a href="conditions.html">Conditions d'utilisation</a>
+                <a href="mentions-legales.html#contact">Contact</a>
+            </nav>
+        </footer>
+    </main>
+
     <!-- ===== PAGE AUTH ===== -->
-    <div id="auth-page">
+    <div id="auth-page" class="hidden">
         <div class="auth-container">
+            <button type="button" class="auth-back" onclick="showLanding()">← Retour à l'accueil</button>
             <div class="auth-logo">
+                <span class="brand-mark brand-mark-large" aria-hidden="true">N</span>
                 <h1><span class="nexus-logo">NEXUS</span> <span class="ai-label">AI</span></h1>
-                <p class="auth-subtitle">Connecte-toi pour accéder à ton assistant IA</p>
+                <p class="auth-subtitle" id="auth-subtitle">Connecte-toi pour accéder à ton assistant IA</p>
             </div>
 
             <div class="auth-tabs">
@@ -54,8 +131,12 @@
                     <input type="email" id="login-email" placeholder="ton@email.com" autocomplete="email">
                 </div>
                 <div class="auth-field">
-                    <label>Mot de passe</label>
-                    <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
+                    <label for="login-password">Mot de passe</label>
+                    <div class="password-field">
+                        <input type="password" id="login-password" placeholder="Ton mot de passe" autocomplete="current-password">
+                        <button type="button" class="password-toggle" onclick="togglePasswordVisibility('login-password', this)" aria-label="Afficher le mot de passe">Afficher</button>
+                    </div>
+                    <button type="button" class="auth-text-link" onclick="showForgotPassword()">Mot de passe oublié ?</button>
                 </div>
                 <div id="login-error" class="auth-error"></div>
                 <div id="login-two-factor" class="login-two-factor hidden">
@@ -73,26 +154,62 @@
             <!-- Formulaire inscription -->
             <div id="form-register" class="auth-form hidden">
                 <div class="auth-field">
-                    <label>Nom d'utilisateur</label>
+                    <label for="register-username">Nom d'utilisateur</label>
                     <input type="text" id="register-username" placeholder="nexus_user" autocomplete="username">
                 </div>
                 <div class="auth-field">
-                    <label>Email</label>
+                    <label for="register-email">Email</label>
                     <input type="email" id="register-email" placeholder="ton@email.com" autocomplete="email">
                 </div>
                 <div class="auth-field">
-                    <label>Téléphone</label>
+                    <label for="register-phone">Téléphone <span class="optional-label">(optionnel)</span></label>
                     <input type="tel" id="register-phone" placeholder="+33 6 12 34 56 78" autocomplete="tel">
-                    <span class="auth-hint">Enregistré de façon sécurisée sur le serveur · modifiable dans les réglages.</span>
+                    <span class="auth-hint">Optionnel. Il sert uniquement à compléter ton compte et peut être ajouté, modifié ou retiré dans les réglages. Il n'est pas obligatoire pour utiliser Nexus AI.</span>
                 </div>
                 <div class="auth-field">
-                    <label>Mot de passe</label>
-                    <input type="password" id="register-password" placeholder="••••••••" autocomplete="new-password">
+                    <label for="register-password">Mot de passe</label>
+                    <div class="password-field">
+                        <input type="password" id="register-password" placeholder="10 caractères minimum" autocomplete="new-password" minlength="10" maxlength="128">
+                        <button type="button" class="password-toggle" onclick="togglePasswordVisibility('register-password', this)" aria-label="Afficher le mot de passe">Afficher</button>
+                    </div>
+                    <span class="auth-hint">Entre 10 et 128 caractères. Évite un mot de passe déjà utilisé ailleurs.</span>
                 </div>
+                <label class="terms-check">
+                    <input type="checkbox" id="register-terms">
+                    <span>J'accepte les <a href="conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a> et je reconnais avoir lu la <a href="confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span>
+                </label>
                 <div id="register-error" class="auth-error"></div>
                 <button class="auth-btn" id="register-btn" onclick="handleRegister()">
                     <span>Créer un compte</span>
                 </button>
+            </div>
+
+
+            <!-- Mot de passe oublié -->
+            <div id="form-forgot" class="auth-form hidden">
+                <p class="auth-form-intro">Entre ton email. Si un compte existe, tu recevras un lien valable 30 minutes pour choisir un nouveau mot de passe.</p>
+                <div class="auth-field">
+                    <label for="forgot-email">Email</label>
+                    <input type="email" id="forgot-email" placeholder="ton@email.com" autocomplete="email">
+                </div>
+                <div id="forgot-message" class="auth-message" role="status"></div>
+                <button class="auth-btn" id="forgot-btn" onclick="handleForgotPassword()"><span>Envoyer le lien</span></button>
+                <button type="button" class="auth-text-link auth-center-link" onclick="switchTab('login')">Retour à la connexion</button>
+            </div>
+
+            <!-- Nouveau mot de passe depuis le lien email -->
+            <div id="form-reset" class="auth-form hidden">
+                <p class="auth-form-intro">Choisis un nouveau mot de passe. Tes autres sessions seront déconnectées.</p>
+                <div class="auth-field">
+                    <label for="reset-password">Nouveau mot de passe</label>
+                    <div class="password-field">
+                        <input type="password" id="reset-password" placeholder="10 caractères minimum" autocomplete="new-password" minlength="10" maxlength="128">
+                        <button type="button" class="password-toggle" onclick="togglePasswordVisibility('reset-password', this)" aria-label="Afficher le mot de passe">Afficher</button>
+                    </div>
+                    <span class="auth-hint">Entre 10 et 128 caractères.</span>
+                </div>
+                <div id="reset-message" class="auth-message" role="status"></div>
+                <button class="auth-btn" id="reset-btn" onclick="handleResetPassword()"><span>Réinitialiser mon mot de passe</span></button>
             </div>
 
             <!-- Séparateur -->
@@ -116,6 +233,13 @@
                     <span>GitHub</span>
                 </button>
             </div>
+            <p class="auth-legal-note">En continuant avec Google ou GitHub, tu acceptes les <a href="conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a>.</p>
+            <nav class="auth-footer-links" aria-label="Pages légales">
+                <a href="mentions-legales.html">Mentions légales</a>
+                <a href="confidentialite.html">Confidentialité</a>
+                <a href="conditions.html">Conditions</a>
+                <a href="mentions-legales.html#contact">Contact</a>
+            </nav>
         </div>
     </div>
 

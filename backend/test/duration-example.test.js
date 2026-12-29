@@ -28,7 +28,7 @@ test('example route gets phone from the server account, rejects unauthenticated 
     return { status: r.status, ...await r.json() };
   };
   try {
-    const account = await request('/auth/register', { email: 'demo@example.test', username: 'Demo', password: 'demo-password' });
+    const account = await request('/auth/register', { email: 'demo@example.test', username: 'Demo', password: 'demo-password', termsAccepted: true });
     await request('/user/phone', { phone: '+33612345678' }, account.token, 'PUT');
     const example = await request('/user/duration-example', { minutes: 75, sentAt: new Date().toISOString(), phone: 'attacker-input' }, account.token);
     assert.equal(example.status, 200); assert.ok(example.text.includes('Téléphone : +33612345678'));

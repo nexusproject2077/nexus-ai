@@ -7044,3 +7044,78 @@ body.settings-page-open { overflow: hidden !important; }
 #tab-applications .security-feedback.error { color: #ff8585; }
 #tab-applications .settings-action-btn:disabled { opacity: .5; cursor: wait; }
 #tab-applications a { color: #66baff; }
+
+/* =====================================================================
+   NEXUS AI PUBLIC LANDING + AUTH TRUST PASS (2026-12-29)
+   ===================================================================== */
+:root{--nexus-brand:#2f7cff;--nexus-brand-2:#7b4dff;--nexus-ink:#111114;--nexus-muted:rgba(28,28,36,.78)}
+.hidden{display:none!important}
+.landing-page{min-height:100dvh;background:radial-gradient(circle at 18% 0,rgba(47,124,255,.34),transparent 34rem),radial-gradient(circle at 88% 8%,rgba(123,77,255,.28),transparent 30rem),#07080d;color:#f5f7ff;overflow-x:hidden}
+.landing-nav{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:20px 0;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand-lockup{display:flex;align-items:center;gap:11px;color:#fff;text-decoration:none;letter-spacing:.05em}
+.brand-mark{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--nexus-brand),var(--nexus-brand-2));color:#fff;font-weight:800;box-shadow:0 10px 28px rgba(47,124,255,.35)}
+.brand-mark-large{width:52px;height:52px;border-radius:16px;font-size:1.35rem;margin:0 auto 12px}
+.brand-ai{color:#9fc2ff}
+.landing-nav-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:flex-end}
+.landing-nav-actions a{color:#dbe6ff;text-decoration:none;font-weight:600}
+.landing-link-btn,.landing-primary-btn,.landing-secondary-btn{font:inherit;border-radius:999px;cursor:pointer}
+.landing-link-btn{background:transparent;border:0;color:#fff;font-weight:700;padding:10px 4px}
+.landing-primary-btn{background:linear-gradient(135deg,var(--nexus-brand),var(--nexus-brand-2));border:0;color:#fff;font-weight:800;padding:11px 18px;box-shadow:0 12px 30px rgba(47,124,255,.32)}
+.landing-secondary-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff;font-weight:700;padding:11px 18px}
+.landing-hero,.landing-section,.landing-footer{width:min(1180px,calc(100% - 32px));margin:0 auto}
+.landing-hero{padding:clamp(34px,7vw,84px) 0 54px;text-align:center}
+.landing-eyebrow{color:#9fc2ff;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.82rem}
+.landing-hero h1{max-width:900px;margin:14px auto 18px;font-size:clamp(2.55rem,7vw,5.6rem);line-height:.98;letter-spacing:-.045em}
+.landing-lead{max-width:780px;margin:0 auto;color:#d5def5;font-size:clamp(1.05rem,2.4vw,1.35rem);line-height:1.65}
+.landing-cta-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.landing-cta{min-height:52px;padding:14px 24px;font-size:1rem}
+.landing-note{color:#b9c6e4;margin-top:16px}
+.landing-demo{max-width:820px;margin:42px auto 0;text-align:left;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:28px;padding:clamp(16px,4vw,30px);box-shadow:0 30px 80px rgba(0,0,0,.35);backdrop-filter:blur(18px)}
+.demo-message{max-width:88%;padding:14px 16px;border-radius:20px;line-height:1.55;margin:12px 0}
+.demo-user{margin-left:auto;background:linear-gradient(135deg,var(--nexus-brand),var(--nexus-brand-2));color:#fff;border-bottom-right-radius:6px}
+.demo-assistant{background:rgba(255,255,255,.1);color:#eef3ff;border-bottom-left-radius:6px}
+.demo-assistant strong{display:block;color:#9fc2ff;margin-bottom:5px}
+.landing-section{padding:48px 0}
+.landing-section h2{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.035em;margin:0 0 22px}
+.landing-section p{color:#d5def5;font-size:1.08rem;line-height:1.7;max-width:820px}
+.feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.feature-grid article{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);border-radius:22px;padding:22px}
+.feature-grid h3{margin:0 0 10px;font-size:1.2rem}
+.feature-grid p{font-size:1rem;margin:0}
+.example-chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.example-chips span{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:10px 14px;color:#eef3ff}
+.landing-security{background:linear-gradient(135deg,rgba(47,124,255,.18),rgba(123,77,255,.16));border:1px solid rgba(255,255,255,.14);border-radius:28px;padding:clamp(24px,5vw,44px);margin-bottom:54px}
+.landing-footer{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:26px 0 42px;border-top:1px solid rgba(255,255,255,.13);color:#b9c6e4}
+.landing-footer nav{display:flex;gap:16px;flex-wrap:wrap}
+.landing-footer a{color:#dbe6ff;text-decoration:none;font-weight:600}
+#auth-page{min-height:100dvh;align-items:flex-start!important;padding:24px 14px 36px!important;box-sizing:border-box}
+#auth-page .auth-container{margin:auto;width:min(480px,100%)!important;padding:clamp(22px,5vw,34px)!important}
+.auth-back{background:transparent;border:0;color:#245fc7;font:inherit;font-weight:700;cursor:pointer;padding:0 0 14px}
+#auth-page .auth-logo{margin-bottom:18px!important}
+#auth-page .auth-logo .ai-label{color:#245fc7!important}
+#auth-page .auth-subtitle{color:var(--nexus-muted)!important;font-size:.98rem!important;line-height:1.45}
+#auth-page .auth-field label{color:rgba(28,28,36,.86)!important;font-weight:700}
+#auth-page .auth-field input::placeholder{color:rgba(28,28,36,.68)!important;opacity:1}
+#auth-page .auth-hint{color:rgba(28,28,36,.76)!important;line-height:1.45}
+.optional-label{font-weight:600;color:rgba(28,28,36,.72)}
+.password-field{position:relative}
+.password-field input{width:100%;box-sizing:border-box;padding-right:92px!important}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:rgba(47,124,255,.12);color:#174ea6;border-radius:999px;padding:7px 10px;font:inherit;font-size:.86rem;font-weight:800;cursor:pointer}
+.auth-text-link{display:inline-block;margin-top:9px;background:transparent;border:0;color:#174ea6;font:inherit;font-weight:800;cursor:pointer;padding:2px 0;text-align:left}
+.auth-center-link{display:block;margin:14px auto 0;text-align:center}
+.auth-form-intro{color:var(--nexus-muted);line-height:1.55;margin:4px 0 18px}
+.auth-message{min-height:22px;color:#17663a;font-weight:650;line-height:1.45;margin:10px 0}
+.auth-message.error{color:#b42318}
+.terms-check{display:flex;gap:10px;align-items:flex-start;color:rgba(28,28,36,.84);line-height:1.45;margin:16px 0;font-size:.95rem}
+.terms-check input{width:20px;height:20px;flex:0 0 auto;margin-top:1px;accent-color:var(--nexus-brand)}
+.terms-check a,.auth-legal-note a,.auth-footer-links a{color:#174ea6;font-weight:700}
+.auth-legal-note{color:rgba(28,28,36,.76);font-size:.9rem;line-height:1.45;text-align:center;margin:16px 0 0}
+.auth-footer-links{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:.92rem}
+@media(max-width:820px){.feature-grid{grid-template-columns:1fr 1fr}.landing-nav{align-items:flex-start}.landing-nav-actions a{display:none}}
+@media(max-width:560px){.landing-nav{width:calc(100% - 24px);padding-top:14px}.landing-hero,.landing-section,.landing-footer{width:calc(100% - 24px)}.landing-nav-actions{gap:8px}.landing-primary-btn{padding:10px 14px}.feature-grid{grid-template-columns:1fr}.demo-message{max-width:96%}.landing-cta{width:100%}.landing-footer{flex-direction:column}#auth-page{padding:12px 10px 24px!important}#auth-page .auth-container{border-radius:22px!important}}
+.brand-lockup{white-space:nowrap}
+#auth-page .auth-container{background:#f5f5f7!important;box-shadow:0 30px 80px rgba(0,0,0,.42)!important}
+@media(max-width:560px){.landing-nav-actions .landing-link-btn{padding:10px 2px}.brand-lockup{gap:8px}.brand-mark{width:34px;height:34px;border-radius:10px}}
+#auth-page{position:relative!important;inset:auto!important;display:flex!important;overflow-y:auto;background:radial-gradient(circle at 20% 0,rgba(47,124,255,.35),transparent 34rem),linear-gradient(180deg,#0b1020,#07080d)!important}
+#auth-page.hidden{display:none!important}
+#auth-page .auth-container{opacity:1!important;animation:none!important}

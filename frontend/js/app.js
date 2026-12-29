@@ -75,14 +75,138 @@ window.handleTwoFactorLogin = async function() {
     } catch (error) { errorEl.textContent = error.message; }
 };
 
+// ===== PAGE PUBLIQUE ET AUTH =====
+window.showLanding = function() {
+    document.getElementById('landing-page')?.classList.remove('hidden');
+    document.getElementById('auth-page')?.classList.add('hidden');
+    document.getElementById('chat-page')?.classList.add('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+window.showAuth = function(tab = 'login') {
+    document.getElementById('landing-page')?.classList.add('hidden');
+    document.getElementById('chat-page')?.classList.add('hidden');
+    document.getElementById('auth-page')?.classList.remove('hidden');
+    switchTab(tab);
+    window.scrollTo({ top: 0 });
+};
+window.togglePasswordVisibility = function(inputId, button) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    if (button) {
+        button.textContent = show ? 'Masquer' : 'Afficher';
+        button.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    }
+    input.focus();
+};
+
 // ===== SWITCH TAB AUTH =====
 window.switchTab = function(tab) {
     document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
     document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+    document.getElementById('form-forgot')?.classList.add('hidden');
+    document.getElementById('form-reset')?.classList.add('hidden');
     document.getElementById('tab-login').classList.toggle('active', tab === 'login');
     document.getElementById('tab-register').classList.toggle('active', tab === 'register');
     document.getElementById('login-error').textContent = '';
     document.getElementById('register-error').textContent = '';
+    const subtitle = document.getElementById('auth-subtitle');
+    if (subtitle) {
+        subtitle.textContent = tab === 'register'
+            ? 'Crée ton compte pour discuter, coder et créer avec Nexus AI'
+            : 'Connecte-toi pour accéder à ton assistant IA';
+    }
+};
+window.showForgotPassword = function() {
+    document.getElementById('landing-page')?.classList.add('hidden');
+    document.getElementById('auth-page')?.classList.remove('hidden');
+    document.getElementById('form-login').classList.add('hidden');
+    document.getElementById('form-register').classList.add('hidden');
+    document.getElementById('form-reset')?.classList.add('hidden');
+    document.getElementById('form-forgot')?.classList.remove('hidden');
+    document.getElementById('tab-login').classList.remove('active');
+    document.getElementById('tab-register').classList.remove('active');
+    const subtitle = document.getElementById('auth-subtitle');
+    if (subtitle) subtitle.textContent = 'Réinitialise ton mot de passe par email';
+    const loginEmail = document.getElementById('login-email')?.value.trim();
+    const forgotEmail = document.getElementById('forgot-email');
+    if (forgotEmail && loginEmail) forgotEmail.value = loginEmail;
+    forgotEmail?.focus();
+};
+window.showResetPassword = function() {
+    document.getElementById('landing-page')?.classList.add('hidden');
+    document.getElementById('chat-page')?.classList.add('hidden');
+    document.getElementById('auth-page')?.classList.remove('hidden');
+    document.getElementById('form-login').classList.add('hidden');
+    document.getElementById('form-register').classList.add('hidden');
+    document.getElementById('form-forgot')?.classList.add('hidden');
+    document.getElementById('form-reset')?.classList.remove('hidden');
+    document.getElementById('tab-login').classList.remove('active');
+    document.getElementById('tab-register').classList.remove('active');
+    const subtitle = document.getElementById('auth-subtitle');
+    if (subtitle) subtitle.textContent = 'Choisis un nouveau mot de passe';
+    document.getElementById('reset-password')?.focus();
+};
+window.handleForgotPassword = async function() {
+    const email = document.getElementById('forgot-email').value.trim();
+    const messageEl = document.getElementById('forgot-message');
+    const btn = document.getElementById('forgot-btn');
+    messageEl.textContent = '';
+    messageEl.classList.remove('error');
+    if (!email) { messageEl.textContent = 'Entre ton adresse email.'; messageEl.classList.add('error'); return; }
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'Envoi…';
+    try {
+        const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Impossible d’envoyer le lien pour le moment.');
+        messageEl.textContent = data.message || 'Si un compte existe avec cet email, un lien vient d’être envoyé.';
+    } catch (error) {
+        messageEl.textContent = error.message || 'Impossible de contacter le serveur.';
+        messageEl.classList.add('error');
+    } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Envoyer le lien';
+    }
+};
+window.handleResetPassword = async function() {
+    const token = new URLSearchParams(location.search).get('reset_token') || '';
+    const newPassword = document.getElementById('reset-password').value;
+    const messageEl = document.getElementById('reset-message');
+    const btn = document.getElementById('reset-btn');
+    messageEl.textContent = '';
+    messageEl.classList.remove('error');
+    if (!token) { messageEl.textContent = 'Lien de réinitialisation invalide ou expiré.'; messageEl.classList.add('error'); return; }
+    if (newPassword.length < 10 || newPassword.length > 128) {
+        messageEl.textContent = 'Le mot de passe doit contenir entre 10 et 128 caractères.';
+        messageEl.classList.add('error');
+        return;
+    }
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'Réinitialisation…';
+    try {
+        const res = await fetch(`${API_BASE}/auth/reset-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, newPassword })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Lien de réinitialisation invalide ou expiré.');
+        messageEl.textContent = data.message || 'Mot de passe réinitialisé. Tu peux te connecter.';
+        history.replaceState(null, '', location.pathname);
+        setTimeout(() => switchTab('login'), 1200);
+    } catch (error) {
+        messageEl.textContent = error.message || 'Impossible de contacter le serveur.';
+        messageEl.classList.add('error');
+    } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Réinitialiser mon mot de passe';
+    }
 };
 
 // ===== LOGIN =====
@@ -130,7 +254,8 @@ window.handleRegister = async function() {
     const btn      = document.getElementById('register-btn');
 
     if (!username || !email || !password) { errorEl.textContent = 'Remplis tous les champs.'; return; }
-    if (password.length < 6) { errorEl.textContent = 'Mot de passe trop court (6 caractères min).'; return; }
+    if (password.length < 10 || password.length > 128) { errorEl.textContent = 'Le mot de passe doit contenir entre 10 et 128 caractères.'; return; }
+    if (!document.getElementById('register-terms')?.checked) { errorEl.textContent = 'Accepte les conditions d’utilisation pour créer un compte.'; return; }
     if (phone && !isValidPhone(phone)) { errorEl.textContent = 'Numéro de téléphone invalide.'; return; }
 
     btn.disabled = true;
@@ -141,7 +266,7 @@ window.handleRegister = async function() {
         const res  = await fetch(`${API_BASE}/auth/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, email, password, phone })
+            body: JSON.stringify({ username, email, password, phone, termsAccepted: true })
         });
         const data = await res.json();
         if (!res.ok) { errorEl.textContent = data.error || "Erreur lors de l'inscription."; return; }
@@ -167,11 +292,12 @@ window.handleLogout = function() {
     currentConversationId = null;
     stopConversationSync();
     document.getElementById('chat-page').classList.add('hidden');
-    document.getElementById('auth-page').classList.remove('hidden');
+    showLanding();
 };
 
 // ===== INIT =====
 function initChatPage() {
+    document.getElementById('landing-page')?.classList.add('hidden');
     document.getElementById('auth-page').classList.add('hidden');
     document.getElementById('chat-page').classList.remove('hidden');
 
@@ -3246,6 +3372,14 @@ window.savePhoneFromSettings = async function() {
 
 // ===== DEMARRAGE SESSION =====
 // Initialise la page seulement apres l'initialisation de tout l'etat du script.
-if (getToken()) {
+if (new URLSearchParams(location.search).has('reset_token')) {
+    showResetPassword();
+} else if (getToken()) {
     initChatPage();
+} else if (location.hash === '#login') {
+    showAuth('login');
+} else if (location.hash === '#register') {
+    showAuth('register');
+} else {
+    showLanding();
 }
