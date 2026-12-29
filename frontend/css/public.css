@@ -8,3 +8,14 @@ a{color:#8db9ff}header{display:flex;justify-content:space-between;gap:16px;align
 h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.05;margin:0 0 18px}h2{margin-top:34px}h3{margin-top:26px}p,li{color:var(--muted)}strong{color:var(--text)}
 footer{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;padding-top:28px;color:var(--muted);font-size:.95rem}nav{display:flex;flex-wrap:wrap;gap:14px}
 @media(max-width:560px){header{align-items:flex-start;flex-direction:column}.card{border-radius:18px}}
+/* HIG web : typographie relative, cibles 44px, zones sûres, contraste */
+html{font-size:100%;scroll-behavior:smooth}body{font-size:1rem;-webkit-text-size-adjust:100%}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+p,li{font-size:1.0625rem;line-height:1.65}h2{font-size:1.5rem;line-height:1.25}h3{font-size:1.125rem;line-height:1.35}
+a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:.2em}
+:focus-visible{outline:3px solid #4d94ff;outline-offset:2px}
+.card{background:rgba(18,20,29,.96)}
+@supports(backdrop-filter:blur(1px)){.card{background:rgba(18,20,29,.82);backdrop-filter:blur(16px)}}
+@media(prefers-reduced-transparency:reduce){.card{background:#12141d;backdrop-filter:none}}
+@media(prefers-contrast:more){:root{--muted:#e6edff;--border:rgba(255,255,255,.4)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
