@@ -1308,6 +1308,7 @@ function toggleStopButton(show) {
     const stopBtn = document.getElementById('stop-button');
     if (!stopBtn) return;
     stopBtn.classList.toggle('hidden', !show);
+    stopBtn.setAttribute('aria-hidden', show ? 'false' : 'true');
     sendButton.classList.toggle('hidden', show);
 }
 
@@ -2072,7 +2073,7 @@ async function handleMessage() {
         navigator.clipboard.writeText(ticket).catch(console.error);
     } else {
         toggleStopButton(true);
-
+        try {
         let searchContext = null;
         let searchSources = [];
         if (shouldSearchWeb(message)) {
@@ -2094,10 +2095,12 @@ async function handleMessage() {
             await addMessage('bot-message', aiResponse, true, true);
             if (searchSources.length > 0) showWebSources(searchSources);
         }
-        sendButton.disabled = false;
-        userInput.disabled  = false;
-        userInput.focus();
-        toggleStopButton(false);
+        } finally {
+            sendButton.disabled = false;
+            userInput.disabled  = false;
+            userInput.focus();
+            toggleStopButton(false);
+        }
     }
 }
 
@@ -3093,10 +3096,15 @@ window.toggleModelMenu = function(e) {
     if (btn) btn.classList.toggle('open', !open);
 };
 
+function providerLabel() {
+    return currentModel.startsWith('gemini-') ? 'Google Gemini' : 'Groq';
+}
+
 function updateProviderUI() {
-    const isGemini = currentModel.startsWith('gemini-');
     const footer = document.querySelector('.footer');
-    if (footer) footer.innerHTML = '<span class="nexus-brand">NEXUS</span> · IA Avancée · ' + (isGemini ? 'Google Gemini' : 'Groq');
+    if (footer) footer.innerHTML = '<span class="nexus-brand">NEXUS</span> · IA Avancée · ' + providerLabel();
+    const banner = document.getElementById('provider-banner-text');
+    if (banner) banner.textContent = 'Propulsé par ' + providerLabel();
 }
 
 window.selectModel = function(id) {
@@ -3166,7 +3174,7 @@ function renderEmptyState() {
             <div class="empty-logo"><span class="nexus-logo">NEXUS</span> <span class="ai-label">AI</span></div>
             <div class="groq-banner">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
-                ${currentModel.startsWith('gemini-') ? 'Propulsé par Google Gemini' : 'Propulsé par Groq'} — <strong>Réponses instantanées</strong>
+                <span id="provider-banner-text">Propulsé par ${providerLabel()}</span> — <strong>Réponses instantanées</strong>
             </div>
             <svg class="jeran-logo" viewBox="0 0 64 64" aria-label="NEXUS IA" role="img">
                 <path class="j1" pathLength="100" d="M 33 11 L 16 27 L 33 43" />

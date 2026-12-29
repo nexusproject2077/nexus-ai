@@ -7227,3 +7227,7 @@ button:disabled,[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 /* Toolbar mobile : marque et actions seulement, aucun chevauchement */
 .landing-nav{box-sizing:border-box;width:100%;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media(max-width:820px){.landing-nav-actions a{display:none}}
+/* Bouton stop : visible seulement pendant une génération.
+   Les boutons circulaires forcent display:inline-flex !important via un
+   sélecteur ID, qui écrasait la classe .hidden : on rétablit la priorité. */
+#send-button.hidden,#stop-button.hidden{display:none!important}
