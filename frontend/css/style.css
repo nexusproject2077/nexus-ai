@@ -7153,3 +7153,77 @@ body.settings-page-open { overflow: hidden !important; }
     .landing-nav-actions .landing-primary-btn{padding:9px 12px;font-size:.92rem;white-space:nowrap}
     .brand-lockup{font-size:.95rem;min-width:0}
 }
+
+/* ===== APPLE HIG, TRADUCTION WEB (2026-12-29) =====
+   Typography, Color, Materials, Layout, Toolbars, Gestures, Scroll views.
+   Principes traduits pour le web, aucun asset ni symbole Apple. */
+:root{
+  --hig-label:#f5f7ff; --hig-secondary-label:#c9d4ee; --hig-tertiary-label:#aebadd;
+  --hig-separator:rgba(255,255,255,.16); --hig-fill:rgba(255,255,255,.08);
+  --hig-material:rgba(10,14,28,.72); --hig-material-strong:rgba(10,14,28,.92);
+  --hig-accent:#4d94ff; --hig-accent-pressed:#2f7cff; --hig-danger:#ff6b6b;
+  --hig-success:#3ddc97; --hig-radius:16px; --hig-touch:44px;
+  --hig-space-1:.5rem; --hig-space-2:1rem; --hig-space-3:1.5rem; --hig-space-4:2rem;
+}
+html{font-size:100%;scroll-behavior:smooth}
+body{font-size:1rem;line-height:1.5;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.landing-page,#auth-page{touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scroll-padding-top:5.5rem}
+.landing-page{padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Typography : hiérarchie, tailles relatives, pas de poids léger sur le texte courant */
+.landing-hero h1{font-weight:750;line-height:1.05}
+.landing-section h2{font-weight:720;line-height:1.12}
+.feature-grid h3,.landing-section h3{font-size:1.125rem;line-height:1.3;font-weight:650}
+.landing-lead,.landing-section p,.feature-grid p{font-size:1.0625rem;line-height:1.65;color:var(--hig-secondary-label)}
+.landing-eyebrow{font-size:.8125rem}
+.landing-note,.landing-footer,.demo-message{font-size:.9375rem;line-height:1.55}
+#auth-page .auth-subtitle{font-size:1rem;line-height:1.5}
+#auth-page .auth-field label{font-size:.8125rem;letter-spacing:.03em}
+#auth-page .auth-field input{font-size:1rem;min-height:3rem;line-height:1.4}
+#auth-page .auth-hint,#auth-page .auth-error{font-size:.875rem;line-height:1.5}
+#auth-page .auth-error:not(:empty)::before{content:"⚠ ";font-weight:700}
+/* Color : sémantique, contraste, jamais la couleur seule */
+.landing-footer,.landing-note{color:var(--hig-tertiary-label)}
+.landing-footer a,.landing-nav-actions a{text-decoration:underline;text-underline-offset:.2em}
+button:disabled,[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--hig-accent);outline-offset:2px;border-radius:6px}
+/* Materials + Toolbars : en-tête translucide collant, repli opaque */
+.landing-nav{position:sticky;top:0;z-index:50;background:var(--hig-material-strong);border-bottom:1px solid var(--hig-separator);padding-top:calc(.75rem + env(safe-area-inset-top,0px));padding-bottom:.75rem}
+@supports((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .landing-nav{background:var(--hig-material);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}
+  .landing-demo,.feature-grid article{background:rgba(255,255,255,.06);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+}
+@media(prefers-reduced-transparency:reduce){
+  .landing-nav,.landing-demo,.feature-grid article{background:var(--hig-material-strong)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+@media(prefers-contrast:more){
+  :root{--hig-secondary-label:#e6edff;--hig-tertiary-label:#d5def5;--hig-separator:rgba(255,255,255,.4)}
+  .landing-nav{background:#05070f}
+}
+/* Layout + Gestures : cibles 44 px, zones sûres, espacements réguliers */
+.landing-nav-actions button,.landing-nav-actions a,.landing-footer a,.landing-cta,
+#auth-page button,#auth-page .auth-tab,#auth-page .auth-text-link,#auth-page .auth-back,
+#auth-page .password-toggle,#auth-page .social-btn{min-height:var(--hig-touch)}
+.landing-nav-actions a,.landing-footer a{display:inline-flex;align-items:center;padding:.5rem .25rem}
+#auth-page .password-toggle{min-width:var(--hig-touch)}
+#auth-page{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));padding-bottom:calc(2.25rem + env(safe-area-inset-bottom,0px))}
+.landing-hero,.landing-section,.landing-footer{max-width:1180px}
+.feature-grid{gap:var(--hig-space-2)}
+/* App connectée : barres d'outils et boutons reconnaissables, cibles tactiles */
+#toggle-sidebar-inside,#toggle-sidebar-outside,#settings-btn,#logout-btn,#memory-btn,
+#attach-file-btn,#send-button,#stop-button,.model-selector-btn{min-width:var(--hig-touch);min-height:var(--hig-touch)}
+.assistant-mode-btn,.code-workflow-btn{min-height:var(--hig-touch);padding:.5rem 1rem}
+/* Scroll views : contenu atteignable, clavier mobile, pas de saut horizontal */
+.landing-page,#auth-page{overflow-x:clip}
+#auth-page .auth-container{scroll-margin-top:1rem}
+@media(max-width:560px){
+  .landing-nav-actions .landing-link-btn,.landing-nav-actions .landing-primary-btn{min-height:var(--hig-touch);font-size:.9375rem}
+  .landing-hero{padding-top:2rem}
+  #auth-page{align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+/* Toolbar mobile : marque et actions seulement, aucun chevauchement */
+.landing-nav{box-sizing:border-box;width:100%;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media(max-width:820px){.landing-nav-actions a{display:none}}
