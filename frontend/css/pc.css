@@ -150,3 +150,67 @@
     -webkit-overflow-scrolling:touch;
 }
 .pc-sheet{min-height:0}
+
+/* ===== Serveurs SSH, lecture seule ===== */
+.ssh-wrap { margin-top: 22px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 16px; }
+.ssh-wrap h3 { font: 700 13px var(--font-sans); color: rgba(255,255,255,.85); margin-bottom: 8px; }
+.ssh-note { font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.58); }
+.ssh-status { min-height: 20px; margin-top: 6px; font-size: 13px; color: rgba(255,255,255,.72); }
+.ssh-status-error { color: #ff8a8a; }
+.ssh-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ssh-form input, .ssh-command-row input, .ssh-command-row select {
+    width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05);
+    color: #fff; font: 500 14px var(--font-sans);
+}
+.ssh-form input:focus, .ssh-command-row input:focus, .ssh-command-row select:focus {
+    outline: 2px solid rgba(0,210,255,.7); outline-offset: 1px;
+}
+.ssh-form button, .ssh-run-actions button, .ssh-pin-btn, .ssh-server-actions button {
+    min-height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07);
+    color: rgba(255,255,255,.92); font: 600 13px var(--font-sans);
+}
+.ssh-form button { grid-column: 1 / -1; }
+.ssh-server-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ssh-server {
+    padding: 12px; border-radius: 14px; min-width: 0;
+    border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04);
+}
+.ssh-server.active { border-color: rgba(0,210,255,.55); background: rgba(0,210,255,.08); }
+.ssh-server-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.ssh-server-head strong { font-size: 14px; color: #fff; }
+.ssh-server-head span { font-size: 12px; color: rgba(255,255,255,.55); word-break: break-all; }
+.ssh-server-meta { margin-top: 4px; font-size: 12px; color: rgba(255,255,255,.55); }
+.ssh-public-key {
+    width: 100%; min-height: 64px; margin-top: 8px; padding: 10px 12px; resize: vertical;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+    background: rgba(0,0,0,.35); color: #a7f3d0;
+    font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ssh-server-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ssh-server-delete { border-color: rgba(255,120,120,.3) !important; background: rgba(255,80,80,.08) !important; color: #ff9a9a !important; }
+.ssh-run { margin-top: 14px; }
+.ssh-run label { display: block; font: 700 13px var(--font-sans); color: rgba(255,255,255,.85); margin-bottom: 8px; }
+.ssh-command-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); gap: 8px; }
+.ssh-run-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ssh-run-primary { background: var(--grad-brand) !important; border: none !important; color: #fff !important; }
+.ssh-confirm {
+    margin-top: 12px; padding: 14px; border-radius: 14px;
+    border: 1px solid rgba(0,210,255,.4); background: rgba(0,210,255,.08);
+}
+.ssh-confirm.hidden, .ssh-pin-btn.hidden { display: none !important; }
+.ssh-confirm p { font-size: 14px; line-height: 1.5; color: #fff; margin-bottom: 10px; word-break: break-word; }
+.ssh-confirm code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #a7f3d0; }
+.ssh-confirm-yes { background: var(--grad-brand) !important; border: none !important; }
+.ssh-pin-btn { margin-top: 8px; }
+.ssh-journal-title { margin-top: 16px; }
+.ssh-wrap .pc-journal { max-height: 200px; }
+.ssh-server-list, .ssh-wrap .pc-journal, .ssh-public-key {
+    touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 768px) {
+    .ssh-form { grid-template-columns: minmax(0,1fr); }
+    .ssh-command-row { grid-template-columns: minmax(0,1fr); }
+    .ssh-form input, .ssh-command-row input, .ssh-command-row select { font-size: 16px; }
+}
