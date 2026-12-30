@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/pc.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 </head>
 <body>
@@ -277,6 +278,10 @@
                     </svg>
                     Mémoire
                 </button>
+                <button id="pc-open-btn" type="button" title="Ton espace de fichiers et d'exécution">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m8 9 3 3-3 3M13 15h4M9 21h6"/></svg>
+                    Mon PC
+                </button>
             </div>
 
             <div class="conversations-list" id="conversations-list"></div>
@@ -438,6 +443,7 @@
                 <span class="nexus-brand">NEXUS</span> · IA Avancée · Groq
             </div>
         </div>
+
 
     <!-- ===== DEDICATED SETTINGS PAGE ===== -->
     <section id="settings-overlay" class="settings-overlay hidden" aria-label="Réglages">
@@ -1177,6 +1183,52 @@
 
     </div>
 
+    <!-- ===== PC NEXUS AI : espace de travail ===== -->
+    <section id="pc-panel" class="pc-panel hidden" aria-label="Mon PC Nexus AI">
+        <div class="pc-sheet">
+            <div class="pc-header">
+                <div>
+                    <h2>Mon PC</h2>
+                    <p>Tes fichiers texte et code, isolés sur ton compte. Le JavaScript tourne dans un bac à sable de ton navigateur : 2 secondes maximum, aucun réseau, aucun accès à tes autres données.</p>
+                </div>
+                <span class="pc-usage" id="pc-usage"></span>
+                <button type="button" class="pc-close-btn" id="pc-close-btn" aria-label="Fermer le PC">✕</button>
+            </div>
+            <div class="pc-toolbar">
+                <button type="button" id="pc-new-btn">Nouveau fichier</button>
+                <button type="button" id="pc-save-btn">Enregistrer</button>
+                <button type="button" class="pc-run-btn" id="pc-run-btn">Exécuter le JavaScript</button>
+                <button type="button" id="pc-refresh-btn">Actualiser</button>
+            </div>
+            <p class="pc-status" id="pc-status" role="status" aria-live="polite"></p>
+            <div class="pc-layout">
+                <div class="pc-files">
+                    <h3>Fichiers</h3>
+                    <div class="pc-file-list" id="pc-file-list"></div>
+                </div>
+                <div class="pc-editor-wrap">
+                    <input class="pc-editor-name" id="pc-editor-name" type="text" value="script.js" autocomplete="off" aria-label="Nom du fichier">
+                    <textarea class="pc-editor" id="pc-editor" spellcheck="false" aria-label="Contenu du fichier">console.log("Bonjour depuis ton PC Nexus AI");</textarea>
+                    <p class="pc-console-label">Console</p>
+                    <pre class="pc-console" id="pc-console" aria-live="polite"></pre>
+                    <p class="pc-sandbox-note">Bac à sable navigateur, pas une machine virtuelle : JavaScript uniquement, sortie bornée, aucun réseau, aucune bibliothèque externe, coupé après 2 secondes.</p>
+                </div>
+            </div>
+            <div class="pc-confirm hidden" id="pc-confirm" role="alertdialog" aria-label="Confirmer la suppression">
+                <p id="pc-confirm-text"></p>
+                <div class="pc-confirm-actions">
+                    <button type="button" class="pc-confirm-yes" id="pc-confirm-yes">Oui, supprimer</button>
+                    <button type="button" id="pc-confirm-no">Annuler</button>
+                </div>
+            </div>
+            <div class="pc-journal-wrap">
+                <h3>Journal des actions</h3>
+                <div class="pc-journal" id="pc-journal"></div>
+            </div>
+        </div>
+    </section>
+
+
     <!-- ===== MEMORY OVERLAY ===== -->
     <div id="memory-overlay" class="memory-overlay hidden" onclick="if(event.target===this)closeMemory()">
         <div class="memory-modal">
@@ -1227,5 +1279,6 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/config.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/pc.js"></script>
 </body>
 </html>

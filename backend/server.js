@@ -23,6 +23,10 @@ import crypto from 'node:crypto';
 import { searchWeb } from './web-search.js';
 import { buildSystemPrompt, temperatureForMode } from './assistant-prompt.js';
 import { durationExample } from './duration-example.js';
+import {
+  WORKSPACE_LIMITS, PC_ACTIONS_PROMPT, byteLength, sanitizeFileName,
+  validateFileContent, checkQuota, publicFileMeta, sanitizeJournalEntry,
+} from './workspace.js';
 import { getStore, randomUUID } from './store.js';
 import { getFirebaseAdmin } from './firebase-admin.js';
 import {
@@ -1105,7 +1109,7 @@ app.post('/chat', auth, ah(async (req, res) => {
         content: buildSystemPrompt({
           memory: user.memory || [],
           memoryEnabled: user.settings?.memory !== false,
-          specializedPrompt,
+          specializedPrompt: [specializedPrompt, PC_ACTIONS_PROMPT].filter(Boolean).join('\n\n'),
           clientPrompt,
         }),
       }, ...conversation];
@@ -1185,6 +1189,118 @@ app.post('/chat', auth, ah(async (req, res) => {
     console.error('AI provider error:', err);
     res.status(502).json({ error: 'Erreur de communication avec le fournisseur IA.' });
   }
+}));
+
+
+// ---------------------------------------------------------------
+//  PC NEXUS AI : espace de travail par compte authentifié.
+//  Fichiers texte/code isolés par utilisateur, quotas stricts,
+//  journal borné. L'exécution JavaScript se fait dans le
+//  navigateur (Worker isolé), jamais sur ce serveur.
+// ---------------------------------------------------------------
+async function journalWorkspace(userId, action, fileName, detail) {
+  const clean = sanitizeJournalEntry({ action, fileName, detail });
+  if (!clean) return;
+  await store.workspaceAddJournal({
+    id: randomUUID(), userId, ...clean, createdAt: new Date().toISOString(),
+  }, WORKSPACE_LIMITS.maxJournalEntries).catch(() => {});
+}
+
+app.get('/workspace/files', auth, ah(async (req, res) => {
+  const files = await store.workspaceListFiles(req.user.id);
+  res.json({
+    files: files.map(publicFileMeta),
+    usage: {
+      count: files.length,
+      bytes: files.reduce((sum, f) => sum + (Number(f.size) || 0), 0),
+      maxFiles: WORKSPACE_LIMITS.maxFiles,
+      maxFileBytes: WORKSPACE_LIMITS.maxFileBytes,
+      maxTotalBytes: WORKSPACE_LIMITS.maxTotalBytes,
+    },
+    storage: store.kind,
+  });
+}));
+
+app.post('/workspace/files', auth, ah(async (req, res) => {
+  const name = sanitizeFileName(req.body?.name);
+  if (!name) return res.status(400).json({ error: 'Nom de fichier refusé : texte ou code uniquement, sans dossier ni fichier caché.' });
+  const contentError = validateFileContent(req.body?.content);
+  if (contentError) return res.status(400).json({ error: contentError });
+  const files = await store.workspaceListFiles(req.user.id);
+  if (files.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ error: `Un fichier nommé ${name} existe déjà dans ton PC.` });
+  }
+  const quotaError = checkQuota(files, { newSize: byteLength(req.body.content) });
+  if (quotaError) return res.status(413).json({ error: quotaError });
+  const now = new Date().toISOString();
+  const file = {
+    id: randomUUID(), userId: req.user.id, name,
+    content: req.body.content, size: byteLength(req.body.content),
+    createdAt: now, updatedAt: now,
+  };
+  await store.workspaceSaveFile(file);
+  await journalWorkspace(req.user.id, 'file_created', name, `${file.size} octets`);
+  res.status(201).json({ file: { ...publicFileMeta(file), content: file.content } });
+}));
+
+app.get('/workspace/files/:id', auth, ah(async (req, res) => {
+  const file = await store.workspaceGetFile(req.user.id, req.params.id);
+  if (!file) return res.status(404).json({ error: 'Fichier introuvable dans ton PC.' });
+  res.json({ file: { ...publicFileMeta(file), content: file.content } });
+}));
+
+app.put('/workspace/files/:id', auth, ah(async (req, res) => {
+  const existing = await store.workspaceGetFile(req.user.id, req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Fichier introuvable dans ton PC.' });
+  const name = req.body?.name === undefined ? existing.name : sanitizeFileName(req.body.name);
+  if (!name) return res.status(400).json({ error: 'Nom de fichier refusé : texte ou code uniquement, sans dossier ni fichier caché.' });
+  const content = req.body?.content === undefined ? existing.content : req.body.content;
+  const contentError = validateFileContent(content);
+  if (contentError) return res.status(400).json({ error: contentError });
+  const files = await store.workspaceListFiles(req.user.id);
+  if (files.some(f => f.id !== existing.id && f.name.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ error: `Un fichier nommé ${name} existe déjà dans ton PC.` });
+  }
+  const quotaError = checkQuota(files, { replacingId: existing.id, newSize: byteLength(content) });
+  if (quotaError) return res.status(413).json({ error: quotaError });
+  const file = {
+    ...existing, name, content, size: byteLength(content),
+    updatedAt: new Date().toISOString(),
+  };
+  await store.workspaceSaveFile(file);
+  await journalWorkspace(req.user.id, 'file_updated', name, `${file.size} octets`);
+  res.json({ file: { ...publicFileMeta(file), content: file.content } });
+}));
+
+// Suppression seulement avec confirmation explicite de l'interface.
+app.delete('/workspace/files/:id', auth, ah(async (req, res) => {
+  if (req.query.confirm !== 'true') {
+    return res.status(400).json({ error: 'Suppression non confirmée.' });
+  }
+  const existing = await store.workspaceGetFile(req.user.id, req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Fichier introuvable dans ton PC.' });
+  await store.workspaceDeleteFile(req.user.id, req.params.id);
+  await journalWorkspace(req.user.id, 'file_deleted', existing.name, '');
+  res.json({ ok: true });
+}));
+
+app.get('/workspace/journal', auth, ah(async (req, res) => {
+  const entries = await store.workspaceListJournal(req.user.id, WORKSPACE_LIMITS.maxJournalEntries);
+  res.json({ entries: entries.map(e => ({
+    id: e.id, action: e.action, fileName: e.fileName || '',
+    detail: e.detail || '', createdAt: e.createdAt,
+  })) });
+}));
+
+// Le navigateur rapporte les exécutions du bac à sable pour le
+// journal. Types fermés et détail tronqué côté serveur.
+app.post('/workspace/journal', auth, ah(async (req, res) => {
+  const clean = sanitizeJournalEntry(req.body || {});
+  if (!clean || !['code_run', 'code_run_error', 'code_run_timeout', 'action_proposed'].includes(clean.action)) {
+    return res.status(400).json({ error: 'Entrée de journal refusée.' });
+  }
+  await journalWorkspace(req.user.id, clean.action, clean.fileName, clean.detail);
+  res.status(201).json({ ok: true });
 }));
 
 // ---------------------------------------------------------------

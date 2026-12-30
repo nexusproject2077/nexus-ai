@@ -1412,6 +1412,9 @@ async function addMessage(className, message, isHTML = false, animate = true) {
         const project = extractGeneratedProject(message);
         if (project.files.length) setGeneratedProject(project);
     }
+    if (className === 'bot-message' && window.NexusPC) {
+        window.NexusPC.offerActions(message, msg);
+    }
 
     return msg;
 }
