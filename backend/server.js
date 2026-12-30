@@ -21,6 +21,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { searchWeb } from './web-search.js';
+import { buildSystemPrompt, temperatureForMode } from './assistant-prompt.js';
 import { durationExample } from './duration-example.js';
 import { getStore, randomUUID } from './store.js';
 import { getFirebaseAdmin } from './firebase-admin.js';
@@ -953,7 +954,7 @@ app.delete('/conversations/:id', auth, ah(async (req, res) => {
 // return an OpenAI-shaped payload, so the frontend needs no changes. We use
 // the native endpoint (not the OpenAI-compat one) because API keys pass as a
 // query param here, which works with every AI Studio key format.
-async function callGeminiNative(model, messages, key) {
+async function callGeminiNative(model, messages, key, temperature = 0.6) {
   const systemText = messages
     .filter(m => m.role === 'system')
     .map(m => m.content).join('\n\n');
@@ -964,7 +965,7 @@ async function callGeminiNative(model, messages, key) {
       parts: [{ text: String(m.content ?? '') }],
     }));
 
-  const body = { contents, generationConfig: { temperature: 0.7 } };
+  const body = { contents, generationConfig: { temperature } };
   if (systemText) body.systemInstruction = { parts: [{ text: systemText }] };
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
@@ -1090,9 +1091,24 @@ app.post('/chat', auth, ah(async (req, res) => {
   if (!user) return;
   const parental = parentalSettingsFor(user);
   const specializedPrompt = codeSystemPrompt(mode);
-  const effectiveMessages = specializedPrompt
-    ? [{ role: 'system', content: specializedPrompt }, ...cleanMessages]
-    : [...cleanMessages];
+  // Prompt système autoritaire côté serveur : règles de vérité, date du
+  // jour et mémoire assainie priment. Le prompt client (personnalisation)
+  // est conservé mais subordonné. Les tâches internes (extraction mémoire)
+  // gardent leur instruction exacte, sans la couche conversation.
+  const isInternal = mode?.assistantMode === 'internal';
+  const clientPrompt = cleanMessages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+  const conversation = cleanMessages.filter(m => m.role !== 'system');
+  const effectiveMessages = isInternal
+    ? cleanMessages
+    : [{
+        role: 'system',
+        content: buildSystemPrompt({
+          memory: user.memory || [],
+          memoryEnabled: user.settings?.memory !== false,
+          specializedPrompt,
+          clientPrompt,
+        }),
+      }, ...conversation];
   if (parental.contentFilter) {
     effectiveMessages.unshift({
       role: 'system',
@@ -1135,7 +1151,7 @@ app.post('/chat', auth, ah(async (req, res) => {
   try {
     // ---- Gemini: native endpoint ----
     if (providerName === 'gemini') {
-      const r = await callGeminiNative(chosenModel, effectiveMessages, key);
+      const r = await callGeminiNative(chosenModel, effectiveMessages, key, temperatureForMode(mode));
       if (!r.ok) {
         console.error('Gemini error', chosenModel, r.status, r.error);
         const status = (r.status === 401 || r.status === 403) ? 502 : (r.status || 502);
@@ -1151,7 +1167,7 @@ app.post('/chat', auth, ah(async (req, res) => {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${key}`,
       },
-      body: JSON.stringify({ model: chosenModel, messages: effectiveMessages, temperature: 0.7 }),
+      body: JSON.stringify({ model: chosenModel, messages: effectiveMessages, temperature: temperatureForMode(mode) }),
     });
     const data = await upstream.json();
     if (!upstream.ok) {
