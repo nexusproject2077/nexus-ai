@@ -20,12 +20,14 @@ const MONGODB_DB = process.env.MONGODB_DB || 'nexusai';
 // ---------------------------------------------------------------
 //  IN-MEMORY BACKEND
 // ---------------------------------------------------------------
-function createMemoryStore() {
+export function createMemoryStore() {
   const users = new Map();          // id -> user
   const usersByEmail = new Map();   // email -> user
   const conversations = new Map();  // id -> conv
   const workspaceFiles = new Map(); // id -> file
   const workspaceJournal = [];      // entries, newest last
+  const sshServers = new Map();     // id -> server (clé privée chiffrée)
+  const sshJournal = [];            // entries, newest last
 
   return {
     kind: 'memory',
@@ -91,6 +93,34 @@ function createMemoryStore() {
     async workspaceListJournal(userId, limit) {
       return workspaceJournal.filter(e => e.userId === userId).slice(-limit).reverse();
     },
+    async sshListServers(userId) {
+      return [...sshServers.values()].filter(sv => sv.userId === userId)
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    },
+    async sshGetServer(userId, id) {
+      const sv = sshServers.get(id);
+      return sv && sv.userId === userId ? sv : null;
+    },
+    async sshSaveServer(server) { sshServers.set(server.id, server); return server; },
+    async sshDeleteServer(userId, id) {
+      const sv = sshServers.get(id);
+      if (!sv || sv.userId !== userId) return false;
+      sshServers.delete(id); return true;
+    },
+    async sshAddJournal(entry, maxEntries) {
+      sshJournal.push(entry);
+      const mine = sshJournal.filter(e => e.userId === entry.userId);
+      if (mine.length > maxEntries) {
+        const drop = new Set(mine.slice(0, mine.length - maxEntries).map(e => e.id));
+        for (let i = sshJournal.length - 1; i >= 0; i--) {
+          if (drop.has(sshJournal[i].id)) sshJournal.splice(i, 1);
+        }
+      }
+      return entry;
+    },
+    async sshListJournal(userId, limit) {
+      return sshJournal.filter(e => e.userId === userId).slice(-limit).reverse();
+    },
   };
 }
 
@@ -102,6 +132,8 @@ function createFirestoreStore(db) {
   const convsCol = db.collection('conversations');
   const wsFilesCol = db.collection('workspaceFiles');
   const wsJournalCol = db.collection('workspaceJournal');
+  const sshServersCol = db.collection('sshServers');
+  const sshJournalCol = db.collection('sshJournal');
 
   const stripUndefined = obj => JSON.parse(JSON.stringify(obj));
 
@@ -194,6 +226,42 @@ function createFirestoreStore(db) {
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         .slice(0, limit);
     },
+    async sshListServers(userId) {
+      const snap = await sshServersCol.where('userId', '==', userId).get();
+      return snap.docs.map(d => d.data())
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    },
+    async sshGetServer(userId, id) {
+      const doc = await sshServersCol.doc(id).get();
+      if (!doc.exists || doc.data().userId !== userId) return null;
+      return doc.data();
+    },
+    async sshSaveServer(server) {
+      await sshServersCol.doc(server.id).set(stripUndefined(server));
+      return server;
+    },
+    async sshDeleteServer(userId, id) {
+      const doc = await sshServersCol.doc(id).get();
+      if (!doc.exists || doc.data().userId !== userId) return false;
+      await sshServersCol.doc(id).delete();
+      return true;
+    },
+    async sshAddJournal(entry, maxEntries) {
+      await sshJournalCol.doc(entry.id).set(stripUndefined(entry));
+      const snap = await sshJournalCol.where('userId', '==', entry.userId).get();
+      const mine = snap.docs.map(d => d.data())
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      for (const old of mine.slice(0, Math.max(0, mine.length - maxEntries))) {
+        await sshJournalCol.doc(old.id).delete();
+      }
+      return entry;
+    },
+    async sshListJournal(userId, limit) {
+      const snap = await sshJournalCol.where('userId', '==', userId).get();
+      return snap.docs.map(d => d.data())
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, limit);
+    },
   };
 }
 
@@ -217,6 +285,8 @@ async function createMongoStore(uri, dbName) {
   const convsCol = db.collection('conversations');
   const wsFilesCol = db.collection('workspaceFiles');
   const wsJournalCol = db.collection('workspaceJournal');
+  const sshServersCol = db.collection('sshServers');
+  const sshJournalCol = db.collection('sshJournal');
 
   // Keep compatibility with the existing Nexus documents.
   await Promise.allSettled([
@@ -495,6 +565,33 @@ async function createMongoStore(uri, dbName) {
     },
     async workspaceListJournal(userId, limit) {
       return wsJournalCol.find({ userId }).sort({ createdAt: -1 }).limit(limit).toArray();
+    },
+    async sshListServers(userId) {
+      return sshServersCol.find({ userId }).sort({ createdAt: 1 }).toArray();
+    },
+    async sshGetServer(userId, id) {
+      return sshServersCol.findOne({ id, userId });
+    },
+    async sshSaveServer(server) {
+      await sshServersCol.updateOne({ id: server.id, userId: server.userId }, { $set: { ...server } }, { upsert: true });
+      return server;
+    },
+    async sshDeleteServer(userId, id) {
+      const result = await sshServersCol.deleteOne({ id, userId });
+      return result.deletedCount > 0;
+    },
+    async sshAddJournal(entry, maxEntries) {
+      await sshJournalCol.insertOne({ ...entry });
+      const mine = await sshJournalCol.find({ userId: entry.userId })
+        .sort({ createdAt: 1 }).project({ id: 1 }).toArray();
+      const excess = mine.slice(0, Math.max(0, mine.length - maxEntries));
+      if (excess.length) {
+        await sshJournalCol.deleteMany({ id: { $in: excess.map(e => e.id) }, userId: entry.userId });
+      }
+      return entry;
+    },
+    async sshListJournal(userId, limit) {
+      return sshJournalCol.find({ userId }).sort({ createdAt: -1 }).limit(limit).toArray();
     },
   };
 }

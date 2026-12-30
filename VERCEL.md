@@ -34,9 +34,12 @@ LEGACY_API_BASE=https://api.mmi25b11.mmi-troyes.fr
 RESEND_API_KEY=<redacted>
 PASSWORD_RESET_FROM_EMAIL=Nexus AI <no-reply@ton-domaine.example>
 FRONTEND_ORIGIN=https://nexus-ai-608af.web.app
+SSH_KEY_ENCRYPTION_SECRET=<valeur aléatoire générée par openssl rand -base64 32>
 ```
 
 `RESEND_API_KEY` et `PASSWORD_RESET_FROM_EMAIL` servent uniquement à envoyer le lien de réinitialisation de mot de passe. Le domaine d'envoi doit être vérifié dans Resend. Sans ces deux variables, la demande reste neutre côté utilisateur mais aucun email ne part.
+
+`SSH_KEY_ENCRYPTION_SECRET` active la connexion SSH lecture seule : elle chiffre les clés privées SSH dédiées au repos. Génère-la avec `openssl rand -base64 32`, colle-la uniquement dans Vercel, ne la partage jamais. Sans elle, l'ajout de serveur SSH est refusé proprement. Si tu la changes après avoir enregistré des serveurs, leurs clés deviennent illisibles : il faudra supprimer puis réenregistrer chaque serveur.
 
 `GEMINI_API_KEY` est optionnelle si Gemini n'est pas utilisé.
 `LEGACY_API_BASE` peut être vide pour désactiver la migration des anciens comptes.

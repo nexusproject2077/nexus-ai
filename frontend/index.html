@@ -1221,6 +1221,46 @@
                     <button type="button" id="pc-confirm-no">Annuler</button>
                 </div>
             </div>
+
+            <div class="ssh-wrap">
+                <h3>Serveurs SSH, lecture seule</h3>
+                <p class="ssh-note">Nexus AI peut vérifier tes serveurs avec une clé dédiée, chiffrée côté serveur. Lecture seule : aucune écriture, suppression, installation ni redémarrage. Chaque commande s'affiche en clair et part seulement après ta confirmation.</p>
+                <p class="ssh-status" id="ssh-status" role="status" aria-live="polite"></p>
+                <div class="ssh-form">
+                    <input id="ssh-name" type="text" placeholder="Nom, par exemple VPS étudiant" autocomplete="off" aria-label="Nom du serveur">
+                    <input id="ssh-host" type="text" placeholder="Hôte, par exemple mmi25b11.mmi-troyes.fr" autocomplete="off" aria-label="Hôte du serveur">
+                    <input id="ssh-port" type="number" inputmode="numeric" value="22" min="1" max="65535" aria-label="Port SSH">
+                    <input id="ssh-username" type="text" placeholder="Utilisateur, par exemple mmi25b11" autocomplete="off" aria-label="Utilisateur SSH">
+                    <input id="ssh-fingerprint" type="text" placeholder="Empreinte d'hôte SHA256:… (optionnel)" autocomplete="off" aria-label="Empreinte d'hôte optionnelle">
+                    <button type="button" id="ssh-add-btn">Ajouter le serveur et générer sa clé</button>
+                </div>
+                <div class="ssh-server-list" id="ssh-server-list"></div>
+                <div class="ssh-run">
+                    <label for="ssh-command">Commande de lecture seule</label>
+                    <div class="ssh-command-row">
+                        <select id="ssh-preset" aria-label="Commandes proposées">
+                            <option value="">Choisir une commande…</option>
+                        </select>
+                        <input id="ssh-command" type="text" value="uptime" autocomplete="off" aria-label="Commande SSH de lecture seule">
+                    </div>
+                    <div class="ssh-run-actions">
+                        <button type="button" id="ssh-test-btn">Tester la connexion</button>
+                        <button type="button" id="ssh-run-btn" class="ssh-run-primary">Exécuter la commande</button>
+                    </div>
+                    <div class="ssh-confirm hidden" id="ssh-confirm" role="alertdialog" aria-label="Confirmer la commande SSH">
+                        <p id="ssh-confirm-text"></p>
+                        <div class="pc-confirm-actions">
+                            <button type="button" class="ssh-confirm-yes" id="ssh-confirm-yes">Oui, exécuter</button>
+                            <button type="button" id="ssh-confirm-no">Annuler</button>
+                        </div>
+                    </div>
+                    <p class="pc-console-label">Résultat SSH</p>
+                    <pre class="pc-console" id="ssh-output" aria-live="polite"></pre>
+                    <button type="button" id="ssh-pin-btn" class="ssh-pin-btn hidden">Mémoriser l'empreinte d'hôte observée</button>
+                </div>
+                <h3 class="ssh-journal-title">Journal SSH</h3>
+                <div class="pc-journal" id="ssh-journal"></div>
+            </div>
             <div class="pc-journal-wrap">
                 <h3>Journal des actions</h3>
                 <div class="pc-journal" id="pc-journal"></div>

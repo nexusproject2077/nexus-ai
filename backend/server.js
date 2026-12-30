@@ -27,6 +27,13 @@ import {
   WORKSPACE_LIMITS, PC_ACTIONS_PROMPT, byteLength, sanitizeFileName,
   validateFileContent, checkQuota, publicFileMeta, sanitizeJournalEntry,
 } from './workspace.js';
+import {
+  SSH_LIMITS, SSH_ACTIONS_PROMPT, SSH_COMMAND_EXAMPLES, SSH_ENCRYPTION_ENV,
+  encryptionKeyFromEnv, sshEncryptionConfigured, encryptPrivateKey,
+  decryptPrivateKey, generateSshKeyPair, validateSshServerInput,
+  publicSshServer, validateReadOnlyCommand, normalizeFingerprint,
+  sanitizeSshJournalEntry, runSshCommand,
+} from './ssh.js';
 import { getStore, randomUUID } from './store.js';
 import { getFirebaseAdmin } from './firebase-admin.js';
 import {
@@ -1109,7 +1116,7 @@ app.post('/chat', auth, ah(async (req, res) => {
         content: buildSystemPrompt({
           memory: user.memory || [],
           memoryEnabled: user.settings?.memory !== false,
-          specializedPrompt: [specializedPrompt, PC_ACTIONS_PROMPT].filter(Boolean).join('\n\n'),
+          specializedPrompt: [specializedPrompt, PC_ACTIONS_PROMPT, SSH_ACTIONS_PROMPT].filter(Boolean).join('\n\n'),
           clientPrompt,
         }),
       }, ...conversation];
@@ -1301,6 +1308,196 @@ app.post('/workspace/journal', auth, ah(async (req, res) => {
   }
   await journalWorkspace(req.user.id, clean.action, clean.fileName, clean.detail);
   res.status(201).json({ ok: true });
+}));
+
+
+// ---------------------------------------------------------------
+//  SERVEURS SSH : lecture seule, clé dédiée chiffrée au repos.
+//  La clé privée ne quitte jamais ce serveur autrement que
+//  chiffrée, n'est jamais renvoyée au navigateur ni journalisée.
+//  Sans SSH_KEY_ENCRYPTION_SECRET, aucun enregistrement de
+//  serveur n'est possible : refus propre, pas de clair.
+// ---------------------------------------------------------------
+async function journalSsh(userId, entry) {
+  const clean = sanitizeSshJournalEntry(entry);
+  if (!clean) return;
+  await store.sshAddJournal({
+    id: randomUUID(), userId, ...clean, createdAt: new Date().toISOString(),
+  }, SSH_LIMITS.maxJournalEntries).catch(() => {});
+}
+
+// Limite simple par compte : pas plus de N exécutions par minute.
+const sshRunWindows = new Map();
+function sshRateLimited(userId) {
+  const now = Date.now();
+  const recent = (sshRunWindows.get(userId) || []).filter(t => now - t < 60_000);
+  if (recent.length >= SSH_LIMITS.maxRunsPerMinute) return true;
+  recent.push(now);
+  sshRunWindows.set(userId, recent);
+  return false;
+}
+
+app.get('/ssh/servers', auth, ah(async (req, res) => {
+  const servers = await store.sshListServers(req.user.id);
+  res.json({
+    servers: servers.map(publicSshServer),
+    encryptionConfigured: sshEncryptionConfigured(),
+    encryptionEnv: SSH_ENCRYPTION_ENV,
+    limits: { maxServers: SSH_LIMITS.maxServers },
+    commandExamples: SSH_COMMAND_EXAMPLES,
+  });
+}));
+
+app.post('/ssh/servers', auth, ah(async (req, res) => {
+  const checked = validateSshServerInput(req.body || {});
+  if (checked.error) return res.status(400).json({ error: checked.error });
+  const key = encryptionKeyFromEnv();
+  if (!key) {
+    return res.status(503).json({
+      error: `Connexion SSH non activée sur le serveur : la variable ${SSH_ENCRYPTION_ENV} doit être configurée dans Vercel (valeur aléatoire d'au moins 32 caractères, par exemple générée par « openssl rand -base64 32 »), puis le backend redéployé. Aucune clé n'est stockée sans chiffrement.`,
+    });
+  }
+  const servers = await store.sshListServers(req.user.id);
+  if (servers.length >= SSH_LIMITS.maxServers) {
+    return res.status(413).json({ error: `Limite atteinte : ${SSH_LIMITS.maxServers} serveurs SSH maximum par compte.` });
+  }
+  const { name, host, port, username, hostFingerprint } = checked.value;
+  if (servers.some(sv => sv.name.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ error: `Un serveur nommé ${name} existe déjà.` });
+  }
+  if (servers.some(sv => sv.host === host && sv.port === port && sv.username === username)) {
+    return res.status(409).json({ error: 'Ce serveur est déjà enregistré avec cet utilisateur.' });
+  }
+  const pair = generateSshKeyPair('nexus-ai');
+  const now = new Date().toISOString();
+  const server = {
+    id: randomUUID(), userId: req.user.id, name, host, port, username,
+    hostFingerprint, readOnly: true,
+    publicKey: pair.publicKey,
+    encryptedPrivateKey: encryptPrivateKey(pair.privateKeyPem, key),
+    createdAt: now, updatedAt: now, lastTestAt: null, lastTestOk: null,
+  };
+  await store.sshSaveServer(server);
+  await journalSsh(req.user.id, {
+    action: 'server_added', serverId: server.id, serverName: name,
+    detail: `${username}@${host}:${port}`,
+  });
+  res.status(201).json({ server: publicSshServer(server) });
+}));
+
+app.delete('/ssh/servers/:id', auth, ah(async (req, res) => {
+  if (req.query.confirm !== 'true') {
+    return res.status(400).json({ error: 'Suppression non confirmée.' });
+  }
+  const existing = await store.sshGetServer(req.user.id, req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Serveur introuvable.' });
+  await store.sshDeleteServer(req.user.id, req.params.id);
+  await journalSsh(req.user.id, {
+    action: 'server_deleted', serverId: existing.id, serverName: existing.name,
+    detail: 'Pense à retirer la clé publique de authorized_keys sur le serveur.',
+  });
+  res.json({ ok: true });
+}));
+
+// Épingler l'empreinte d'hôte observée au premier test, après
+// confirmation explicite : ensuite, tout changement est refusé.
+app.put('/ssh/servers/:id/fingerprint', auth, ah(async (req, res) => {
+  if (req.body?.confirm !== true) {
+    return res.status(400).json({ error: 'Confirmation requise.' });
+  }
+  const fingerprint = normalizeFingerprint(req.body?.fingerprint);
+  if (!fingerprint) return res.status(400).json({ error: 'Empreinte invalide : format SHA256:… attendu.' });
+  const existing = await store.sshGetServer(req.user.id, req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Serveur introuvable.' });
+  const server = { ...existing, hostFingerprint: fingerprint, updatedAt: new Date().toISOString() };
+  await store.sshSaveServer(server);
+  await journalSsh(req.user.id, {
+    action: 'fingerprint_pinned', serverId: server.id, serverName: server.name,
+    detail: fingerprint,
+  });
+  res.json({ server: publicSshServer(server) });
+}));
+
+async function executeSsh(req, res, { isTest }) {
+  if (req.body?.confirm !== true) {
+    return res.status(400).json({ error: 'Confirmation requise avant toute connexion SSH.' });
+  }
+  const server = await store.sshGetServer(req.user.id, req.params.id);
+  if (!server) return res.status(404).json({ error: 'Serveur introuvable.' });
+  const command = isTest ? 'whoami' : req.body?.command;
+  const checked = validateReadOnlyCommand(command);
+  if (checked.error) {
+    await journalSsh(req.user.id, {
+      action: 'command_refused', serverId: server.id, serverName: server.name,
+      command: String(command || '').slice(0, 200), detail: checked.error,
+    });
+    return res.status(400).json({ error: checked.error });
+  }
+  const key = encryptionKeyFromEnv();
+  if (!key) {
+    return res.status(503).json({
+      error: `Connexion SSH non activée sur le serveur : variable ${SSH_ENCRYPTION_ENV} manquante dans Vercel.`,
+    });
+  }
+  if (sshRateLimited(req.user.id)) {
+    return res.status(429).json({ error: 'Trop de commandes SSH en une minute. Attends un peu.' });
+  }
+  let privateKeyPem;
+  try {
+    privateKeyPem = decryptPrivateKey(server.encryptedPrivateKey, key);
+  } catch {
+    return res.status(500).json({ error: 'Clé SSH illisible : la clé maître a peut-être changé. Supprime le serveur et réenregistre-le.' });
+  }
+  try {
+    const result = await runSshCommand({ server, privateKeyPem, command: checked.command });
+    const now = new Date().toISOString();
+    await store.sshSaveServer({
+      ...server, lastTestAt: now, lastTestOk: true, updatedAt: now,
+    }).catch(() => {});
+    await journalSsh(req.user.id, {
+      action: isTest ? 'connection_test' : 'command_run',
+      serverId: server.id, serverName: server.name,
+      command: result.command, exitCode: result.exitCode,
+      detail: result.truncated ? 'Sortie tronquée.' : 'OK',
+      outputPreview: result.output,
+    });
+    return res.json({
+      ok: true, command: result.command, exitCode: result.exitCode,
+      output: result.output, truncated: result.truncated,
+      observedFingerprint: result.observedFingerprint,
+      fingerprintPinned: Boolean(server.hostFingerprint),
+    });
+  } catch (error) {
+    const now = new Date().toISOString();
+    await store.sshSaveServer({
+      ...server, lastTestAt: now, lastTestOk: false, updatedAt: now,
+    }).catch(() => {});
+    await journalSsh(req.user.id, {
+      action: error.code === 'SSH_HOST_KEY_MISMATCH' ? 'host_key_mismatch' : 'command_error',
+      serverId: server.id, serverName: server.name,
+      command: checked.command, detail: String(error.message || error).slice(0, 300),
+    });
+    const status = error.code === 'SSH_HOST_KEY_MISMATCH' ? 409 : 502;
+    return res.status(status).json({
+      error: String(error.message || 'Échec de la connexion SSH.'),
+      observedFingerprint: error.observedFingerprint || '',
+    });
+  } finally {
+    privateKeyPem = '';
+  }
+}
+
+app.post('/ssh/servers/:id/test', auth, ah((req, res) => executeSsh(req, res, { isTest: true })));
+app.post('/ssh/servers/:id/run', auth, ah((req, res) => executeSsh(req, res, { isTest: false })));
+
+app.get('/ssh/journal', auth, ah(async (req, res) => {
+  const entries = await store.sshListJournal(req.user.id, SSH_LIMITS.maxJournalEntries);
+  res.json({ entries: entries.map(e => ({
+    id: e.id, action: e.action, serverName: e.serverName || '',
+    command: e.command || '', exitCode: e.exitCode ?? null,
+    detail: e.detail || '', outputPreview: e.outputPreview || '',
+    createdAt: e.createdAt,
+  })) });
 }));
 
 // ---------------------------------------------------------------
