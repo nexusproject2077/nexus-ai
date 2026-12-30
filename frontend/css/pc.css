@@ -142,3 +142,11 @@
 @media (prefers-reduced-transparency: reduce) {
     .pc-panel { backdrop-filter: none; -webkit-backdrop-filter: none; background: #06060f; }
 }
+
+/* Défilement tactile du panneau PC, même règle que les autres modales. */
+.pc-sheet,.pc-file-list,.pc-journal,.pc-console{
+    touch-action:pan-y;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+}
+.pc-sheet{min-height:0}

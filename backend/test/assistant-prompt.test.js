@@ -72,3 +72,34 @@ test('température adaptée à la tâche', () => {
   assert.equal(temperatureForMode({ assistantMode: 'chat' }), 0.6);
   assert.equal(temperatureForMode(null), 0.6);
 });
+
+test('doublons quasi identiques fusionnés, version la plus informative gardée', () => {
+  const facts = sanitizeMemoryFacts([
+    'Prénom Meriç',
+    'Nom Meriç KOKEN',
+    'Étudiante en 2e année de BUT Métiers du Multimédia',
+    'Intéressée par abonnements transport étudiants',
+    'Prénom Meriç',
+    'Étudiante 2e année BUT Métiers du Multimédia IUT Troyes',
+    'Recherche solutions tarifaires économiques déplacements',
+  ]);
+  assert.deepEqual(facts, [
+    'Prénom Meriç',
+    'Nom Meriç KOKEN',
+    'Études : 2e année BUT Métiers du Multimédia IUT Troyes',
+    'Intérêt : abonnements transport étudiants',
+    'Recherche solutions tarifaires économiques déplacements',
+  ]);
+});
+
+test("l'extraction mémoire n'invente jamais le genre", async () => {
+  const { MEMORY_EXTRACTION_PROMPT, neutralizeMemoryFact } = await import('../assistant-prompt.js');
+  assert.match(MEMORY_EXTRACTION_PROMPT, /n'invente jamais le genre/);
+  assert.match(MEMORY_EXTRACTION_PROMPT, /Études : 2e année de BUT Métiers du Multimédia à l'IUT de Troyes/);
+  assert.equal(neutralizeMemoryFact('Étudiante en 2e année de BUT'), 'Études : 2e année de BUT');
+  assert.equal(neutralizeMemoryFact('Étudiant en 2e année de BUT'), 'Études : 2e année de BUT');
+  assert.equal(neutralizeMemoryFact('Intéressée par les transports'), 'Intérêt : les transports');
+  assert.equal(neutralizeMemoryFact('Intéressé par les transports'), 'Intérêt : les transports');
+  const facts = sanitizeMemoryFacts(['Étudiante en BUT MMI', 'Intéressée par le sport']);
+  assert.ok(!facts.some(f => /étudiante|intéressée/i.test(f)));
+});

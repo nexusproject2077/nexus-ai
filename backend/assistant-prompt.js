@@ -50,39 +50,99 @@ export function isSensitiveFact(fact) {
   return SENSITIVE_PATTERNS.some(pattern => pattern.test(text));
 }
 
+// Faits neutres : l'extraction ne doit jamais inventer le genre de
+// l'utilisateur. Les formulations genrées en tête de fait sont converties
+// en étiquettes neutres, exactes quel que soit le genre réel.
+const GENDERED_LEADERS = [
+  [/^étudiant(?:e)?\s+en\s+/i, 'Études : '],
+  [/^étudiant(?:e)?\s+/i, 'Études : '],
+  [/^intéressé(?:e)?\s+(?:par|à|aux)\s+/i, 'Intérêt : '],
+  [/^passionné(?:e)?\s+(?:par|de|d')\s*/i, 'Passion : '],
+  [/^développeu(?:r|se)\s+/i, 'Développement : '],
+  [/^enseignan(?:t|te)\s+/i, 'Enseignement : '],
+  [/^infirmi(?:er|ère)\s+/i, 'Soins infirmiers : '],
+  [/^vende(?:ur|use)\s+/i, 'Vente : '],
+  [/^chômeu(?:r|se)\b\s*/i, 'Recherche d\'emploi'],
+  [/^retraité(?:e)?\b\s*/i, 'Retraite'],
+];
+
+export function neutralizeMemoryFact(fact) {
+  let text = String(fact ?? '').replace(/\s+/g, ' ').trim();
+  for (const [pattern, replacement] of GENDERED_LEADERS) {
+    if (pattern.test(text)) { text = text.replace(pattern, replacement); break; }
+  }
+  return text.slice(0, 240);
+}
+
 function normalizeFact(fact) {
-  return String(fact ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 240);
+  return neutralizeMemoryFact(fact);
+}
+
+const FACT_STOPWORDS = new Set(['en','de','du','des','a','au','aux','le','la','les','un','une','par','pour','et','est','d','l','sur','dans','qui','que']);
+
+function factTokens(fact) {
+  return new Set(fact
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter(token => token && !FACT_STOPWORDS.has(token)));
 }
 
 function factKey(fact) {
-  return fact
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]/g, '')
-    .trim();
+  return [...factTokens(fact)].sort().join(' ');
+}
+
+// Deux faits sont des doublons si l'un contient l'autre (mots significatifs)
+// ou si leur recouvrement est très fort. On garde la version la plus
+// informative, donc la plus longue en mots significatifs.
+function isDuplicateFact(a, b) {
+  const ta = factTokens(a); const tb = factTokens(b);
+  if (!ta.size || !tb.size) return false;
+  const numbers = tokens => [...tokens].filter(token => /\d/.test(token)).sort().join(' ');
+  if (numbers(ta) !== numbers(tb)) return false;
+  const [small, big] = ta.size <= tb.size ? [ta, tb] : [tb, ta];
+  if (small.size >= 2 && [...small].every(token => big.has(token))) return true;
+  const intersection = [...small].filter(token => big.has(token)).length;
+  const union = new Set([...ta, ...tb]).size;
+  return union > 0 && intersection / union >= 0.85;
 }
 
 // Nettoie une liste de faits mémoire : chaînes propres, sans doublons
 // (accents et casse ignorés), sans faits sensibles, bornée en taille.
 export function sanitizeMemoryFacts(memory, { maxFacts = 50 } = {}) {
   if (!Array.isArray(memory)) return [];
-  const seen = new Set();
   const clean = [];
   for (const raw of memory) {
     const fact = normalizeFact(raw);
     if (fact.length < 3) continue;
     if (isSensitiveFact(fact)) continue;
-    const key = factKey(fact);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
+    if (!factKey(fact)) continue;
+    const dupIndex = clean.findIndex(existing => isDuplicateFact(existing, fact));
+    if (dupIndex >= 0) {
+      if (factTokens(fact).size > factTokens(clean[dupIndex]).size) clean[dupIndex] = fact;
+      continue;
+    }
     clean.push(fact);
   }
   return clean.slice(-maxFacts);
 }
+
+// Prompt d'extraction mémoire, partagé et testable. Règle de genre stricte :
+// jamais de formulation genrée déduite, faits neutres uniquement.
+export const MEMORY_EXTRACTION_PROMPT = [
+  "Tu es un extracteur de mémoire. Analyse la conversation et extrait UNIQUEMENT les informations personnelles importantes sur l'utilisateur à retenir pour les prochaines conversations (prénom, études, profession, préférences, projets, habitudes).",
+  '',
+  'Réponds UNIQUEMENT avec un JSON valide sous cette forme exacte :',
+  '{"facts": ["fait 1", "fait 2"]}',
+  '',
+  'Si aucune info importante, réponds : {"facts": []}',
+  '',
+  "Sois concis, max 10 mots par fait. N'extrais JAMAIS de mot de passe, code, clé, token, numéro de carte, IBAN ou information de santé détaillée.",
+  "GENRE : n'invente jamais le genre de l'utilisateur et ne déduis jamais un genre d'un prénom. N'écris jamais « étudiante », « étudiant », « intéressée », « intéressé » ni aucun participe ou nom de métier genré. Utilise des faits neutres, par exemple « Études : 2e année de BUT Métiers du Multimédia à l'IUT de Troyes » ou « Intérêt : abonnements transport étudiants ».",
+  "Ne répète pas un fait déjà connu sous une autre formulation : un seul fait par information.",
+].join('\n');
 
 export function buildMemoryContext(memory) {
   const facts = sanitizeMemoryFacts(memory);
