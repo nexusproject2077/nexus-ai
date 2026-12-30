@@ -49,6 +49,28 @@ est conservé dans un cookie `HttpOnly`, `Secure`, `SameSite=None` de l’API et
 transite jamais dans JavaScript. L’UI demande une confirmation avant toute écriture;
 les fichiers sont ensuite créés/mis à jour sur la branche choisie via GitHub.
 
+## PC Nexus AI : espace de travail par utilisateur
+
+Chaque compte authentifié possède un « PC » : un espace de fichiers
+texte/code isolé (bouton « Mon PC » dans la barre latérale), persisté
+dans la base du backend (MongoDB Atlas en production, Firestore en
+secours, mémoire en développement local). Limites : 100 fichiers,
+200 Ko par fichier, 5 Mo par compte, noms plats sans dossier, texte
+uniquement. Un journal borné trace créations, modifications,
+suppressions et exécutions, sans contenu de fichier.
+
+L'exécution JavaScript se fait dans le navigateur, dans un Web Worker
+isolé (`frontend/js/pc-worker.js`) : 2 secondes maximum, aucun réseau,
+aucun accès au DOM, au stockage local ou aux fichiers du serveur,
+sortie bornée. Ce n'est pas une machine virtuelle : pas d'autre
+langage, pas de bibliothèque externe, pas de commande système.
+
+Le modèle peut proposer des actions via un bloc `nexus-pc-actions`
+(créer ou mettre à jour un fichier, exécuter du JavaScript). Rien
+n'est appliqué sans confirmation de l'utilisateur dans l'interface,
+et la suppression d'un fichier demande toujours une confirmation
+explicite.
+
 ## Backend
 
 ```bash

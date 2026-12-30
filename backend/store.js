@@ -24,6 +24,8 @@ function createMemoryStore() {
   const users = new Map();          // id -> user
   const usersByEmail = new Map();   // email -> user
   const conversations = new Map();  // id -> conv
+  const workspaceFiles = new Map(); // id -> file
+  const workspaceJournal = [];      // entries, newest last
 
   return {
     kind: 'memory',
@@ -61,6 +63,34 @@ function createMemoryStore() {
       return count;
     },
     async convsDelete(id) { conversations.delete(id); },
+    async workspaceListFiles(userId) {
+      return [...workspaceFiles.values()].filter(f => f.userId === userId)
+        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    },
+    async workspaceGetFile(userId, id) {
+      const f = workspaceFiles.get(id);
+      return f && f.userId === userId ? f : null;
+    },
+    async workspaceSaveFile(file) { workspaceFiles.set(file.id, file); return file; },
+    async workspaceDeleteFile(userId, id) {
+      const f = workspaceFiles.get(id);
+      if (!f || f.userId !== userId) return false;
+      workspaceFiles.delete(id); return true;
+    },
+    async workspaceAddJournal(entry, maxEntries) {
+      workspaceJournal.push(entry);
+      const mine = workspaceJournal.filter(e => e.userId === entry.userId);
+      if (mine.length > maxEntries) {
+        const drop = new Set(mine.slice(0, mine.length - maxEntries).map(e => e.id));
+        for (let i = workspaceJournal.length - 1; i >= 0; i--) {
+          if (drop.has(workspaceJournal[i].id)) workspaceJournal.splice(i, 1);
+        }
+      }
+      return entry;
+    },
+    async workspaceListJournal(userId, limit) {
+      return workspaceJournal.filter(e => e.userId === userId).slice(-limit).reverse();
+    },
   };
 }
 
@@ -70,6 +100,8 @@ function createMemoryStore() {
 function createFirestoreStore(db) {
   const usersCol = db.collection('users');
   const convsCol = db.collection('conversations');
+  const wsFilesCol = db.collection('workspaceFiles');
+  const wsJournalCol = db.collection('workspaceJournal');
 
   const stripUndefined = obj => JSON.parse(JSON.stringify(obj));
 
@@ -126,6 +158,42 @@ function createFirestoreStore(db) {
       return snapshot.size;
     },
     async convsDelete(id) { await convsCol.doc(id).delete(); },
+    async workspaceListFiles(userId) {
+      const snap = await wsFilesCol.where('userId', '==', userId).get();
+      return snap.docs.map(d => d.data())
+        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    },
+    async workspaceGetFile(userId, id) {
+      const doc = await wsFilesCol.doc(id).get();
+      if (!doc.exists || doc.data().userId !== userId) return null;
+      return doc.data();
+    },
+    async workspaceSaveFile(file) {
+      await wsFilesCol.doc(file.id).set(stripUndefined(file));
+      return file;
+    },
+    async workspaceDeleteFile(userId, id) {
+      const doc = await wsFilesCol.doc(id).get();
+      if (!doc.exists || doc.data().userId !== userId) return false;
+      await wsFilesCol.doc(id).delete();
+      return true;
+    },
+    async workspaceAddJournal(entry, maxEntries) {
+      await wsJournalCol.doc(entry.id).set(stripUndefined(entry));
+      const snap = await wsJournalCol.where('userId', '==', entry.userId).get();
+      const mine = snap.docs.map(d => d.data())
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      for (const old of mine.slice(0, Math.max(0, mine.length - maxEntries))) {
+        await wsJournalCol.doc(old.id).delete();
+      }
+      return entry;
+    },
+    async workspaceListJournal(userId, limit) {
+      const snap = await wsJournalCol.where('userId', '==', userId).get();
+      return snap.docs.map(d => d.data())
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, limit);
+    },
   };
 }
 
@@ -147,6 +215,8 @@ async function createMongoStore(uri, dbName) {
   const db = _mongoClient.db(dbName);
   const usersCol = db.collection('users');
   const convsCol = db.collection('conversations');
+  const wsFilesCol = db.collection('workspaceFiles');
+  const wsJournalCol = db.collection('workspaceJournal');
 
   // Keep compatibility with the existing Nexus documents.
   await Promise.allSettled([
@@ -397,6 +467,34 @@ async function createMongoStore(uri, dbName) {
 
     async convsDelete(id) {
       await convsCol.deleteOne(idFilter(id));
+    },
+
+    async workspaceListFiles(userId) {
+      return wsFilesCol.find({ userId }).sort({ updatedAt: -1 }).toArray();
+    },
+    async workspaceGetFile(userId, id) {
+      return wsFilesCol.findOne({ id, userId });
+    },
+    async workspaceSaveFile(file) {
+      await wsFilesCol.updateOne({ id: file.id, userId: file.userId }, { $set: { ...file } }, { upsert: true });
+      return file;
+    },
+    async workspaceDeleteFile(userId, id) {
+      const result = await wsFilesCol.deleteOne({ id, userId });
+      return result.deletedCount > 0;
+    },
+    async workspaceAddJournal(entry, maxEntries) {
+      await wsJournalCol.insertOne({ ...entry });
+      const mine = await wsJournalCol.find({ userId: entry.userId })
+        .sort({ createdAt: 1 }).project({ id: 1 }).toArray();
+      const excess = mine.slice(0, Math.max(0, mine.length - maxEntries));
+      if (excess.length) {
+        await wsJournalCol.deleteMany({ id: { $in: excess.map(e => e.id) }, userId: entry.userId });
+      }
+      return entry;
+    },
+    async workspaceListJournal(userId, limit) {
+      return wsJournalCol.find({ userId }).sort({ createdAt: -1 }).limit(limit).toArray();
     },
   };
 }
