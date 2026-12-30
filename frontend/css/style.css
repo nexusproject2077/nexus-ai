@@ -7231,3 +7231,127 @@ button:disabled,[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
    Les boutons circulaires forcent display:inline-flex !important via un
    sélecteur ID, qui écrasait la classe .hidden : on rétablit la priorité. */
 #send-button.hidden,#stop-button.hidden{display:none!important}
+
+/* =====================================================================
+   PANNEAU MÉMOIRE + MODALES : défilement tactile et boutons (2026-12-30)
+   Cause du bug : .memory-item-actions, .memory-edit et leurs SVG n'avaient
+   aucun CSS dédié, l'icône sans taille écrasait des boutons de 22 px, et
+   le handler touchmove de la barre latérale bloquait le panneau ouvert
+   depuis la sidebar. Cette couche finale rétablit des cibles de 44 px,
+   des cartes compactes et un défilement propre à chaque modale.
+   ===================================================================== */
+.memory-overlay{
+    padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));
+    box-sizing:border-box;
+}
+.memory-modal{
+    width:min(480px,100%);
+    max-height:calc(100dvh - 24px);
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    box-sizing:border-box;
+}
+.memory-modal-header{
+    flex:0 0 auto;
+    gap:10px;
+    padding:14px 14px 10px 18px;
+}
+.memory-modal-title{flex:1 1 auto;min-width:0;font-size:.98rem;line-height:1.25;white-space:nowrap}
+.memory-modal-title svg{width:20px;height:20px;flex:none}
+.memory-modal-actions{display:flex;align-items:center;gap:8px;flex:none}
+.memory-clear-btn{
+    min-height:44px;padding:0 14px;border-radius:12px;
+    font-size:.85rem;font-weight:600;white-space:nowrap;
+}
+.memory-close-btn{
+    width:44px;height:44px;min-width:44px;border-radius:12px;
+    display:inline-flex;align-items:center;justify-content:center;padding:0;
+}
+.memory-close-btn svg{width:18px;height:18px}
+.memory-modal-desc{
+    flex:0 0 auto;padding:10px 18px 4px;
+    font-size:.85rem;line-height:1.45;color:rgba(235,235,245,.62);
+}
+.memory-list{
+    flex:1 1 auto;
+    min-height:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+    touch-action:pan-y;
+    padding:10px 12px calc(14px + env(safe-area-inset-bottom,0px));
+    box-sizing:border-box;
+}
+.memory-item{
+    display:flex;align-items:flex-start;gap:8px;
+    padding:8px 8px 8px 14px;margin-bottom:8px;
+    border-radius:14px;box-sizing:border-box;
+}
+.memory-item-content{flex:1 1 auto;min-width:0;padding-top:10px}
+.memory-text{
+    display:block;font-size:.92rem;line-height:1.45;
+    color:rgba(255,255,255,.88);overflow-wrap:anywhere;
+}
+.memory-item-actions{display:flex;gap:6px;flex:none}
+.memory-edit,.memory-delete{
+    width:44px;height:44px;min-width:44px;min-height:44px;
+    padding:0;border-radius:12px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    flex:none;
+}
+.memory-edit{
+    background:rgba(255,255,255,.06);color:rgba(235,235,245,.78);
+    border:1px solid rgba(255,255,255,.10);
+}
+.memory-edit:hover{background:rgba(255,255,255,.12);color:#fff}
+.memory-delete{
+    background:rgba(255,66,69,.12);color:#ff696d;
+    border:1px solid rgba(255,66,69,.22);
+}
+.memory-delete:hover{background:rgba(255,66,69,.22);color:#ff8589}
+.memory-edit svg,.memory-delete svg{
+    width:19px;height:19px;flex:none;display:block;
+}
+.memory-empty{
+    display:flex;flex-direction:column;gap:6px;
+    padding:22px 16px;text-align:center;
+    color:rgba(235,235,245,.6);font-size:.9rem;line-height:1.5;
+}
+.memory-empty strong{color:rgba(255,255,255,.9);font-size:1rem}
+.memory-edit-input{
+    width:100%;box-sizing:border-box;min-height:44px;
+    padding:10px 12px;border-radius:12px;resize:vertical;
+    border:1px solid rgba(255,255,255,.16);
+    background:rgba(0,0,0,.28);color:#fff;
+    font:400 1rem/1.45 var(--font-sans);
+}
+.memory-cancel,.memory-save{
+    min-height:44px;padding:0 14px;border-radius:12px;cursor:pointer;
+    font:600 .88rem var(--font-sans);
+    border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.07);color:rgba(255,255,255,.9);
+}
+.memory-save{background:rgba(0,145,255,.85);border-color:transparent;color:#fff}
+/* Même cause commune sur les autres modales : zone scrollable bornée,
+   geste vertical tactile conservé, aucun débordement horizontal. */
+.settings-content,.github-repo-content{
+    min-height:0;overflow-y:auto;overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;
+}
+.github-repo-modal{max-height:calc(100dvh - 24px);min-height:0}
+.phone-overlay{
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;touch-action:pan-y;
+    padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));
+    box-sizing:border-box;
+}
+@media(max-width:560px){
+    .memory-modal{max-height:calc(100dvh - 16px);border-radius:22px}
+    .memory-modal-header{padding:12px 10px 10px 16px}
+    .memory-clear-btn{padding:0 10px;font-size:.8rem}
+    .memory-modal-title{font-size:.92rem;gap:6px}
+    .memory-item{padding-left:12px}
+}

@@ -21,7 +21,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { searchWeb } from './web-search.js';
-import { buildSystemPrompt, temperatureForMode } from './assistant-prompt.js';
+import { buildSystemPrompt, sanitizeMemoryFacts, temperatureForMode } from './assistant-prompt.js';
 import { durationExample } from './duration-example.js';
 import {
   WORKSPACE_LIMITS, PC_ACTIONS_PROMPT, byteLength, sanitizeFileName,
@@ -1455,7 +1455,7 @@ app.get('/user/export', auth, ah(async (req, res) => {
     user: { ...publicUser(user), provider: user.provider, createdAt: user.createdAt },
     settings: publicAccountSettings(user),
     trustedContact: trustedContactPublic(user.settings?.trustedContact),
-    memory: user.memory || [],
+    memory: sanitizeMemoryFacts(user.memory || []),
     sidebarState: user.sidebarState || 'visible',
     security: { twoFactorEnabled: !!user.twoFactorEnabled, sessions: (user.sessions || []).map(({device, createdAt, expiresAt}) => ({device, createdAt, expiresAt})) },
     conversations: await store.convsListByUser(user.id),
@@ -1471,11 +1471,19 @@ app.get('/user/settings', auth, ah(async (req, res) => {
   // standalone /conversations request is skipped/cached by the browser.
   const conversations = await store.convsListByUser(user.id);
 
+  // Nettoyage automatique des anciens doublons et formulations genrées :
+  // la liste assainie remplace l'ancienne en base dès le premier chargement.
+  const cleanMemory = sanitizeMemoryFacts(user.memory || []);
+  if (JSON.stringify(cleanMemory) !== JSON.stringify(user.memory || [])) {
+    user.memory = cleanMemory;
+    await store.usersSave(user);
+  }
+
   res.json({
     user: publicUser(user),
     // Consent tokens are server-managed; never expose their hash in the general settings payload.
     settings: publicAccountSettings(user),
-    memory: user.memory || [],
+    memory: cleanMemory,
     sidebarState: user.sidebarState || 'visible',
     conversations,
   });
@@ -1532,7 +1540,7 @@ app.put('/user/memory', auth, ah(async (req, res) => {
   const user = await loadCurrentUser(req, res);
   if (!user) return;
   const { memory } = req.body || {};
-  if (Array.isArray(memory)) user.memory = memory;
+  if (Array.isArray(memory)) user.memory = sanitizeMemoryFacts(memory);
   await store.usersSave(user);
   res.json({ ok: true, memory: user.memory });
 }));
@@ -1541,7 +1549,8 @@ app.delete('/user/memory/:index', auth, ah(async (req, res) => {
   const user = await loadCurrentUser(req, res);
   if (!user) return;
   const i = parseInt(req.params.index, 10);
-  if (Number.isInteger(i) && i >= 0 && i < (user.memory || []).length) {
+  user.memory = sanitizeMemoryFacts(user.memory || []);
+  if (Number.isInteger(i) && i >= 0 && i < user.memory.length) {
     user.memory.splice(i, 1);
     await store.usersSave(user);
   }

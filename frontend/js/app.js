@@ -379,6 +379,9 @@ function closeSidebar() {
 document.addEventListener('touchmove', (event) => {
     const chatPage = document.getElementById('chat-page');
     const chatVisible = chatPage && !chatPage.classList.contains('hidden');
+    // Les panneaux modaux ouverts par-dessus le chat gardent leur propre
+    // défilement tactile, même si la barre latérale est restée ouverte.
+    if (event.target.closest('.memory-overlay, .settings-overlay, .phone-overlay, .github-repo-overlay, .pc-panel, [role="dialog"]')) return;
     if (isMobile() && chatVisible && !sidebar.classList.contains('hidden') && !sidebar.contains(event.target)) {
         event.preventDefault();
     }
@@ -2180,7 +2183,7 @@ async function loadSettingsFromServer() {
         if (!res.ok) return;
         const data = await res.json();
         _settingsCache = data.settings || {};
-        _userMemory = data.memory || [];
+        _userMemory = dedupeMemoryFacts(data.memory || []);
 
         if (data.user) {
             const localUser = getUser() || {};
@@ -2273,7 +2276,64 @@ async function saveSidebarStateToServer(state) {
 }
 
 // ===== MEMOIRE =====
+
+// ===== MEMOIRE : faits neutres et dédoublonnés =====
+// L'extraction ne doit jamais inventer le genre : les formulations genrées
+// en tête de fait deviennent des étiquettes neutres, exactes pour tous.
+const MEMORY_GENDERED_LEADERS = [
+    [/^étudiant(?:e)?\s+en\s+/i, 'Études : '],
+    [/^étudiant(?:e)?\s+/i, 'Études : '],
+    [/^intéressé(?:e)?\s+(?:par|à|aux)\s+/i, 'Intérêt : '],
+    [/^passionné(?:e)?\s+(?:par|de|d')\s*/i, 'Passion : '],
+    [/^développeu(?:r|se)\s+/i, 'Développement : '],
+    [/^enseignan(?:t|te)\s+/i, 'Enseignement : '],
+    [/^infirmi(?:er|ère)\s+/i, 'Soins infirmiers : '],
+    [/^vende(?:ur|use)\s+/i, 'Vente : '],
+    [/^chômeu(?:r|se)\b\s*/i, "Recherche d'emploi"],
+    [/^retraité(?:e)?\b\s*/i, 'Retraite'],
+];
+const MEMORY_STOPWORDS = new Set(['en','de','du','des','a','au','aux','le','la','les','un','une','par','pour','et','est','d','l','sur','dans','qui','que']);
+function neutralizeMemoryFact(fact) {
+    let text = String(fact ?? '').replace(/\s+/g, ' ').trim();
+    for (const [pattern, replacement] of MEMORY_GENDERED_LEADERS) {
+        if (pattern.test(text)) { text = text.replace(pattern, replacement); break; }
+    }
+    return text.slice(0, 240);
+}
+function memoryFactTokens(fact) {
+    return new Set(String(fact).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+        .filter(token => token && !MEMORY_STOPWORDS.has(token)));
+}
+function isDuplicateMemoryFact(a, b) {
+    const ta = memoryFactTokens(a); const tb = memoryFactTokens(b);
+    if (!ta.size || !tb.size) return false;
+    const numbers = tokens => [...tokens].filter(token => /\d/.test(token)).sort().join(' ');
+    if (numbers(ta) !== numbers(tb)) return false;
+    const [small, big] = ta.size <= tb.size ? [ta, tb] : [tb, ta];
+    if (small.size >= 2 && [...small].every(token => big.has(token))) return true;
+    const intersection = [...small].filter(token => big.has(token)).length;
+    const union = new Set([...ta, ...tb]).size;
+    return union > 0 && intersection / union >= 0.85;
+}
+function dedupeMemoryFacts(memory) {
+    if (!Array.isArray(memory)) return [];
+    const clean = [];
+    for (const raw of memory) {
+        const fact = neutralizeMemoryFact(raw);
+        if (fact.length < 3) continue;
+        const dupIndex = clean.findIndex(existing => isDuplicateMemoryFact(existing, fact));
+        if (dupIndex >= 0) {
+            if (memoryFactTokens(fact).size > memoryFactTokens(clean[dupIndex]).size) clean[dupIndex] = fact;
+            continue;
+        }
+        clean.push(fact);
+    }
+    return clean.slice(-50);
+}
+
 async function saveMemoryToServer(memory) {
+    memory = dedupeMemoryFacts(memory);
     try {
         _userMemory = memory;
         await fetch(`${API_BASE}/user/memory`, {
@@ -2302,7 +2362,7 @@ Reponds UNIQUEMENT avec un JSON valide sous cette forme exacte :
 
 Si aucune info importante, reponds : {"facts": []}
 
-Sois concis, max 10 mots par fait. Ne retiens que ce qui est vraiment utile pour personaliser les futures conversations. N'extrais JAMAIS de mot de passe, code, clé, token, numéro de carte, IBAN ou information de santé détaillée.`
+Sois concis, max 10 mots par fait. Ne retiens que ce qui est vraiment utile pour personaliser les futures conversations. N'extrais JAMAIS de mot de passe, code, clé, token, numéro de carte, IBAN ou information de santé détaillée. GENRE : n'invente jamais le genre de l'utilisateur et ne déduis jamais un genre d'un prénom. N'écris jamais « étudiante », « étudiant », « intéressée », « intéressé » ni aucun participe ou nom de métier genré. Utilise des faits neutres, par exemple « Études : 2e année de BUT Métiers du Multimédia à l'IUT de Troyes » ou « Intérêt : abonnements transport étudiants ». Ne répète pas un fait déjà connu sous une autre formulation.`
                     },
                     {
                         role: 'user',
@@ -2317,30 +2377,30 @@ Sois concis, max 10 mots par fait. Ne retiens que ce qui est vraiment utile pour
         const clean = text.replace(/\`\`\`json|\`\`\`/g, '').trim();
         const parsed = JSON.parse(clean);
         const sensitive = /mot de passe|password|code pin|clé api|api[_ -]?key|token|iban|\b(?:\d[ -]?){13,19}\b/i;
-        const keyOf = f => String(f).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim();
-        const known = new Set(_userMemory.map(keyOf));
-        const newFacts = (parsed.facts || [])
-            .map(f => String(f).replace(/\s+/g, ' ').trim().slice(0, 240))
-            .filter(f => f.length >= 3 && !sensitive.test(f) && !known.has(keyOf(f)));
-        if (newFacts.length === 0) return;
-        const updated = [..._userMemory, ...newFacts].slice(-50); // max 50 faits
+        const candidates = (parsed.facts || [])
+            .map(f => neutralizeMemoryFact(f))
+            .filter(f => f.length >= 3 && !sensitive.test(f));
+        const updated = dedupeMemoryFacts([..._userMemory, ...candidates]);
+        if (JSON.stringify(updated) === JSON.stringify(dedupeMemoryFacts(_userMemory))) return;
         await saveMemoryToServer(updated);
     } catch (err) { /* silencieux */ }
 }
 
 function buildMemoryContext() {
     if (!_userMemory || _userMemory.length === 0) return '';
-    return `\n\nMÉMOIRE UTILISATEUR (faits retenus des conversations précédentes, à utiliser sans les réciter) :\n${_userMemory.map(f => `- ${f}`).join('\n')}\nSi un fait semble périmé ou contredit par le message actuel, fais confiance au message actuel.`;
+    return `\n\nMÉMOIRE UTILISATEUR (faits retenus des conversations précédentes, à utiliser sans les réciter) :\n${dedupeMemoryFacts(_userMemory).map(f => `- ${f}`).join('\n')}\nSi un fait semble périmé ou contredit par le message actuel, fais confiance au message actuel.`;
 }
 
 window.getMemory = function() { return [..._userMemory]; };
 
 window.deleteMemoryItem = async function(index) {
+    const fact = _userMemory[index];
+    if (!fact) return;
+    if (!confirm(`Supprimer ce souvenir ?\n\n« ${fact} »`)) return;
     try {
-        await fetch(`${API_BASE}/user/memory/${index}`, { method: 'DELETE', headers: authHeaders() });
-        _userMemory.splice(index, 1);
+        await saveMemoryToServer(_userMemory.filter((_, i) => i !== index));
         renderMemoryList();
-        showToast('Souvenir supprime.', 'success');
+        showToast('Souvenir supprimé.', 'success');
     } catch (err) { console.error(err); }
 };
 
@@ -2351,13 +2411,14 @@ function escapeMemoryHTML(value) {
 function renderMemoryList() {
     const container = document.getElementById('memory-list');
     if (!container) return;
+    _userMemory = dedupeMemoryFacts(_userMemory);
     if (_userMemory.length === 0) {
         container.innerHTML = '<div class="memory-empty"><strong>Aucun souvenir</strong><span>Nexus ajoutera ici les informations utiles retenues dans tes conversations.</span></div>';
         return;
     }
     const editIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
     const deleteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
-    container.innerHTML = _userMemory.map((fact, i) => '<div class="memory-item" data-memory-index="' + i + '"><div class="memory-item-content"><span class="memory-text">' + escapeMemoryHTML(fact) + '</span></div><div class="memory-item-actions"><button class="memory-edit" onclick="editMemoryItem(' + i + ')" title="Modifier" aria-label="Modifier">' + editIcon + '</button><button class="memory-delete" onclick="deleteMemoryItem(' + i + ')" title="Supprimer" aria-label="Supprimer">' + deleteIcon + '</button></div></div>').join('');
+    container.innerHTML = _userMemory.map((fact, i) => '<div class="memory-item" data-memory-index="' + i + '"><div class="memory-item-content"><span class="memory-text">' + escapeMemoryHTML(fact) + '</span></div><div class="memory-item-actions"><button type="button" class="memory-edit" onclick="editMemoryItem(' + i + ')" title="Modifier ce souvenir" aria-label="Modifier ce souvenir : ' + escapeMemoryHTML(fact) + '">' + editIcon + '</button><button type="button" class="memory-delete" onclick="deleteMemoryItem(' + i + ')" title="Supprimer ce souvenir" aria-label="Supprimer ce souvenir : ' + escapeMemoryHTML(fact) + '">' + deleteIcon + '</button></div></div>').join('');
 }
 
 window.editMemoryItem = function(index) {
@@ -2374,7 +2435,7 @@ window.saveEditedMemoryItem = async function(index) {
     const value = (item?.querySelector('.memory-edit-input')?.value || '').trim();
     if (!value) { showToast('Le souvenir ne peut pas etre vide.', 'error'); return; }
     const previous = [..._userMemory];
-    _userMemory[index] = value;
+    _userMemory[index] = neutralizeMemoryFact(value);
     try {
         await saveMemoryToServer(_userMemory);
         renderMemoryList();
